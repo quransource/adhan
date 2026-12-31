@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>QuranSource.Adhan</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Islamic prayer times and voluntary prayer windows.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/quransource/adhan</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <CargoExecutable Condition="'$(CargoExecutable)' == ''">cargo</CargoExecutable>
+    <NativeManifest>$(MSBuildThisFileDirectory)../../../c/Cargo.toml</NativeManifest>
+    <NativeTargetDir>$(MSBuildThisFileDirectory)obj/native</NativeTargetDir>
+    <NativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libquransource_adhan_native.dylib</NativeFile>
+    <NativeFile Condition="$([MSBuild]::IsOSPlatform('Linux'))">libquransource_adhan_native.so</NativeFile>
+    <NativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">quransource_adhan_native.dll</NativeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="$(NativeTargetDir)/release/$(NativeFile)"
+          Link="$(NativeFile)" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" Pack="true"
+          PackagePath="runtimes/$(NETCoreSdkRuntimeIdentifier)/native/" />
+  </ItemGroup>
+  <Target Name="BuildAdhanNative" BeforeTargets="PrepareForBuild">
+    <Exec Command="&quot;$(CargoExecutable)&quot; build --release --locked --manifest-path &quot;$(NativeManifest)&quot; --target-dir &quot;$(NativeTargetDir)&quot;" />
+  </Target>
+</Project>

@@ -1,0 +1,6 @@
+name,latitude,longitude,timeZone,date,followingDate,minutesAfterSunrise,minutesBeforeSolarNoon,sunrise,solarNoon,sunset
+karachi-winter,24.8607,67.0011,Asia/Karachi,2027-01-01,2027-01-02,20,10,1798769820,1798788900,1798808040
+new-york-night-of-spring-dst,40.7128,-74.006,America/New_York,2026-03-07,2026-03-08,20,10,1772882400,1772903220,1772924040
+new-york-night-of-fall-dst,40.7128,-74.006,America/New_York,2026-10-31,2026-11-01,20,10,1793445900,1793464800,1793483580
+tonga-date-line,-21.1368,-175.2011,Pacific/Tongatapu,2027-01-01,2027-01-02,20,10,1798736520,1798760640,1798784760
+london-year-boundary-custom-buffers,51.5074,-0.1278,Europe/London,2026-12-31,2027-01-01,30,15,1798704360,1798718580,1798732860

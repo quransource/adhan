@@ -1,0 +1,7 @@
+name,latitude,longitude,timeZone,startDate,endDate,expectedCount
+leap-day,24.8607,67.0011,Asia/Karachi,2028-02-28,2028-03-01,3
+spring-transition,40.7128,-74.006,America/New_York,2026-03-07,2026-03-09,3
+fall-transition,40.7128,-74.006,America/New_York,2026-10-31,2026-11-02,3
+year-boundary-date-line,-21.1368,-175.2011,Pacific/Tongatapu,2026-12-31,2027-01-02,3
+same-day,27.7172,85.324,Asia/Kathmandu,2026-04-15,2026-04-15,1
+full-leap-month,51.5074,-0.1278,Europe/London,2028-02-01,2028-02-29,29

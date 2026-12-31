@@ -1,0 +1,22 @@
+# QuranSource Adhan for Objective-C
+
+This Foundation wrapper builds with ARC on macOS. Use the [native build instructions](../c/README.md) with `QSA_BUILD_OBJC=ON`. Consumers can use `find_package(QuranSourceAdhan CONFIG REQUIRED COMPONENTS objc)` and link `QuranSourceAdhan::objc`.
+
+```objc
+#import <QSAAdhan.h>
+
+QSACalculator *app = [[QSACalculator alloc]
+    initWithLatitude:24.8607 longitude:67.0011 timeZone:@"Asia/Karachi"
+             method:QSAMethodKarachi madhab:QSAMadhabHanafi];
+NSError *error = nil;
+QSAPrayerTimes *times = [app prayerTimesForDate:@"2027-01-01" error:&error];
+if (times) {
+    NSLog(@"Fajr: %@", times.fajr);
+} else {
+    NSLog(@"%@", error.localizedDescription);
+}
+```
+
+The initializer takes an explicit Asr convention. Pass `QSAMadhabHanafi` for Hanafi or `QSAMadhabShafi` for Shafi.
+
+Results represent absolute instants as `NSDate` values. Use `prayerTimesAtInstant:error:` for the location's calendar date at an instant. Inclusive calendars, solar markers, Qibla bearing, Sunnah night times, and voluntary prayer windows share the same core. A missing prayer lookup returns `nil` with no error. Calculation errors use `QSAAdhanErrorDomain`.

@@ -1,0 +1,39 @@
+@PACKAGE_INIT@
+
+if(NOT TARGET QuranSourceAdhan::c)
+    add_library(QuranSourceAdhan::c SHARED IMPORTED)
+    set_target_properties(QuranSourceAdhan::c PROPERTIES
+        IMPORTED_LOCATION "@PACKAGE_QSA_RUNTIME_DESTINATION@/@QSA_LIBRARY@"
+        INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@"
+    )
+    if(WIN32)
+        set_target_properties(QuranSourceAdhan::c PROPERTIES
+            IMPORTED_IMPLIB "@PACKAGE_CMAKE_INSTALL_LIBDIR@/@QSA_IMPLIB@")
+    elseif(APPLE)
+        set_target_properties(QuranSourceAdhan::c PROPERTIES IMPORTED_SONAME "@QSA_INSTALL_NAME@")
+    elseif(UNIX)
+        set_target_properties(QuranSourceAdhan::c PROPERTIES IMPORTED_SONAME "@QSA_LIBRARY@")
+    endif()
+endif()
+set(QuranSourceAdhan_c_FOUND TRUE)
+
+if(@QSA_BUILD_CPP@ AND NOT TARGET QuranSourceAdhan::cpp)
+    add_library(QuranSourceAdhan::cpp INTERFACE IMPORTED)
+    set_target_properties(QuranSourceAdhan::cpp PROPERTIES
+        INTERFACE_LINK_LIBRARIES QuranSourceAdhan::c
+        INTERFACE_COMPILE_FEATURES cxx_std_20
+    )
+    set(QuranSourceAdhan_cpp_FOUND TRUE)
+endif()
+
+if(@QSA_BUILD_OBJC@ AND NOT TARGET QuranSourceAdhan::objc)
+    find_library(QSA_FOUNDATION Foundation REQUIRED)
+    add_library(QuranSourceAdhan::objc STATIC IMPORTED)
+    set_target_properties(QuranSourceAdhan::objc PROPERTIES
+        IMPORTED_LOCATION "@PACKAGE_CMAKE_INSTALL_LIBDIR@/libquransource_adhan_objc.a"
+        INTERFACE_LINK_LIBRARIES "QuranSourceAdhan::c;${QSA_FOUNDATION}"
+    )
+    set(QuranSourceAdhan_objc_FOUND TRUE)
+endif()
+
+check_required_components(QuranSourceAdhan)

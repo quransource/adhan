@@ -1,0 +1,19 @@
+[package]
+name = "quransource-adhan-native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[lib]
+name = "quransource_adhan_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+chrono = "0.4"
+quransource-adhan = { path = "../rust" }
+
+[profile.release]
+# Keep the linker's Mach-O alignment when building with Rust 1.88 on newer Apple SDKs.
+strip = "none"

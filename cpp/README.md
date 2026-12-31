@@ -1,0 +1,19 @@
+# QuranSource Adhan for C++
+
+The C++20 header wraps the [C library](../c/README.md) using typed enums, `std::chrono` instants and dates, and standard containers. Build the native distribution with the instructions in the C guide. Consumers can use `find_package(QuranSourceAdhan CONFIG REQUIRED COMPONENTS cpp)` and link `QuranSourceAdhan::cpp`.
+
+```cpp
+#include <quransource_adhan.hpp>
+#include <iostream>
+
+int main() {
+    using namespace quransource::adhan;
+    calculator app(24.8607, 67.0011, "Asia/Karachi", method::karachi, madhab::hanafi);
+    const auto times = app.prayer_times("2027-01-01");
+    std::cout << times.fajr.time_since_epoch().count() << '\n';
+}
+```
+
+The calculator defaults to Hanafi. Pass `madhab::shafi` to select Shafi.
+
+The calculator supports date- and instant-based timetables, inclusive calendar ranges, solar markers, voluntary prayer windows, and Qibla bearing. Pass existing timetables to `current_prayer`, `next_prayer`, and `sunnah_times`. Failures throw `calculation_error`. Absent events and windows use `std::optional`.

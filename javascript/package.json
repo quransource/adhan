@@ -1,0 +1,45 @@
+{
+  "name": "@quransource/adhan",
+  "version": "0.1.0",
+  "description": "Calculate Islamic prayer times for a local date and time zone.",
+  "license": "MIT",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./astronomy": {
+      "types": "./dist/astronomy.d.ts",
+      "import": "./dist/astronomy.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/quransource/adhan.git",
+    "directory": "javascript"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && npm run test:types && node --test",
+    "test:types": "tsc -p tsconfig.types-test.json && tsc -p tsconfig.types-test.json --module ESNext --moduleResolution Bundler",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "astronomy-engine": "^2.1.19"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

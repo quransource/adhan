@@ -1,0 +1,105 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    name: JavaScript and TypeScript types
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: javascript
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: javascript/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm pack --dry-run
+
+  swift:
+    name: Swift
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - run: swift test
+
+  jvm:
+    name: Java and Kotlin/JVM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: ./gradlew :java:test :kotlin:test
+        working-directory: jvm
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 fmt --manifest-path rust/Cargo.toml -- --check
+      - run: cargo +1.88.0 test --locked --manifest-path rust/Cargo.toml
+      - run: cargo +1.88.0 clippy --locked --all-targets --manifest-path rust/Cargo.toml -- -D warnings
+      - run: cargo +1.88.0 package --locked --manifest-path rust/Cargo.toml
+
+  native:
+    name: Native bindings (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: "1.88.0"
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
+      - name: Lint native ABI
+        run: cargo clippy --locked --manifest-path c/Cargo.toml -- -D warnings
+      - name: Build and test C, C++, and macOS Objective-C
+        run: |
+          cmake -S c -B c/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build c/build --config Release
+          ctest --test-dir c/build -C Release --output-on-failure --no-tests=error
+      - name: Build and test installed Python wheel
+        run: |
+          python -m pip wheel --no-deps ./python --wheel-dir ./artifacts/python
+          python -m pip install --no-deps ./artifacts/python/quransource_adhan-*.whl
+          python -m unittest discover -s python/tests
+      - name: Test C# and pack NuGet
+        run: |
+          dotnet run --configuration Release --project dotnet/tests/QuranSource.Adhan.Tests
+          dotnet pack dotnet/src/QuranSource.Adhan --configuration Release --output ./artifacts/nuget
+      - name: Stage CMake install
+        run: cmake --install c/build --config Release --prefix ./artifacts/native
+      - name: Upload native binding packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.os }}
+          path: artifacts/
+          if-no-files-found: error

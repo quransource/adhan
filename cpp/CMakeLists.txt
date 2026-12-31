@@ -1,0 +1,13 @@
+add_library(qsa_cpp INTERFACE)
+add_library(QuranSourceAdhan::cpp ALIAS qsa_cpp)
+target_compile_features(qsa_cpp INTERFACE cxx_std_20)
+target_include_directories(qsa_cpp INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(qsa_cpp INTERFACE QuranSourceAdhan::c)
+install(FILES include/quransource_adhan.hpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+
+if(BUILD_TESTING)
+    add_executable(qsa_cpp_test tests/test_adhan.cpp)
+    target_link_libraries(qsa_cpp_test PRIVATE QuranSourceAdhan::cpp)
+    add_test(NAME adhan-cpp COMMAND qsa_cpp_test)
+    set_tests_properties(adhan-cpp PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${QSA_NATIVE_DIR}")
+endif()

@@ -1,0 +1,159 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using static System.DateTimeOffset;
+
+namespace QuranSource.Adhan;
+
+public enum Method
+{
+    MuslimWorldLeague, Egyptian, Karachi, UmmAlQura, Dubai, MoonsightingCommittee,
+    NorthAmerica, Kuwait, Qatar, Singapore, Tehran, Turkey
+}
+public enum Madhab { Shafi, Hanafi }
+public enum Prayer { Fajr, Dhuhr, Asr, Maghrib, Isha }
+public enum Status
+{
+    Ok, InvalidArgument, InvalidCoordinates, InvalidDate, InvalidTimeZone,
+    Unavailable, BufferTooSmall, NoPrayer, InternalError
+}
+
+public sealed class CalculationException : Exception
+{
+    public Status Status { get; }
+
+    internal CalculationException(Status status)
+        : base(Marshal.PtrToStringUTF8(Native.StatusMessage(status)))
+    {
+        Status = status;
+    }
+}
+
+public readonly record struct PrayerTimes(DateTimeOffset Fajr, DateTimeOffset Sunrise, DateTimeOffset Dhuhr,
+    DateTimeOffset Asr, DateTimeOffset Maghrib, DateTimeOffset Isha);
+public readonly record struct DatedPrayerTimes(DateOnly Date, PrayerTimes Times);
+public readonly record struct SolarMarkers(DateTimeOffset Sunrise, DateTimeOffset SolarNoon, DateTimeOffset Sunset);
+public readonly record struct PrayerWindow(DateTimeOffset Start, DateTimeOffset End);
+public readonly record struct NightTimes(DateTimeOffset MiddleOfTheNight, DateTimeOffset LastThirdOfTheNight);
+public readonly record struct PrayerEvent(Prayer Prayer, DateTimeOffset Time);
+public readonly record struct PrayerObservances(SolarMarkers Solar, PrayerWindow? Duha, PrayerWindow? AwwabinAfterMaghrib,
+    PrayerWindow? Tahajjud, PrayerWindow? PreferredTahajjud, DateTimeOffset MiddleOfTheNight,
+    DateTimeOffset LastThirdOfTheNight, DateTimeOffset FollowingFajr)
+{
+    public DateTimeOffset? Ishraq => Duha?.Start;
+    public PrayerWindow? Witr => Tahajjud;
+}
+
+/// <summary>Calculates timetables for one location and calculation preset.</summary>
+public sealed class Calculator
+{
+    private readonly double latitude, longitude;
+    private readonly string timeZone;
+    private readonly Method method;
+    private readonly Madhab madhab;
+
+    public Calculator(double latitude, double longitude, string timeZone,
+        Method method = Method.MuslimWorldLeague, Madhab madhab = Madhab.Hanafi)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        if (timeZone.Contains('\0'))
+            throw new ArgumentException("The time zone cannot contain a NUL character.", nameof(timeZone));
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.timeZone = timeZone;
+        this.method = method;
+        this.madhab = madhab;
+    }
+
+    public PrayerTimes PrayerTimes(DateOnly date) => AtLocation(location =>
+    {
+        Check(Native.PrayerTimes(location, IsoDate(date), out var result));
+        return Convert(result);
+    });
+
+    public DatedPrayerTimes PrayerTimesAt(DateTimeOffset instant) => AtLocation(location =>
+    {
+        Check(Native.PrayerTimesAt(location, instant.ToUnixTimeMilliseconds(), out var result));
+        return Convert(result);
+    });
+
+    public unsafe IReadOnlyList<DatedPrayerTimes> PrayerCalendar(DateOnly first, DateOnly last) => AtLocation(location =>
+    {
+        string start = IsoDate(first), end = IsoDate(last);
+        Check(Native.Calendar(location, start, end, null, 0, out var count));
+        var raw = new Native.Dated[checked((int)count)];
+        fixed (Native.Dated* entries = raw)
+            Check(Native.Calendar(location, start, end, entries, count, out _));
+        return Array.AsReadOnly(Array.ConvertAll(raw, Convert));
+    });
+
+    public SolarMarkers SolarMarkers(DateOnly date) => AtLocation(location =>
+    {
+        Check(Native.SolarMarkers(location, IsoDate(date), out var result));
+        return Convert(result);
+    });
+
+    public PrayerObservances PrayerObservances(DateOnly date, uint minutesAfterSunrise = 20,
+        uint minutesBeforeSolarNoon = 10) => AtLocation(location =>
+    {
+        Check(Native.PrayerObservances(location, IsoDate(date), minutesAfterSunrise, minutesBeforeSolarNoon, out var result));
+        return new PrayerObservances(Convert(result.Solar), Convert(result.Duha), Convert(result.AwwabinAfterMaghrib),
+            Convert(result.Tahajjud), Convert(result.PreferredTahajjud), FromUnixTimeMilliseconds(result.MiddleOfTheNight),
+            FromUnixTimeMilliseconds(result.LastThirdOfTheNight), FromUnixTimeMilliseconds(result.FollowingFajr));
+    });
+
+    public double QiblaDirection()
+    {
+        Check(Native.Qibla(latitude, longitude, out var result));
+        return result;
+    }
+
+    public static PrayerEvent? CurrentPrayer(PrayerTimes times, DateTimeOffset at) => Lookup(times, at, 0);
+    public static PrayerEvent? NextPrayer(PrayerTimes times, DateTimeOffset at) => Lookup(times, at, 1);
+
+    public static NightTimes SunnahTimes(PrayerTimes today, PrayerTimes following)
+    {
+        Check(Native.SunnahTimes(Convert(today), Convert(following), out var result));
+        return new NightTimes(FromUnixTimeMilliseconds(result.MiddleOfTheNight), FromUnixTimeMilliseconds(result.LastThirdOfTheNight));
+    }
+
+    private T AtLocation<T>(Func<Native.Location, T> action)
+    {
+        var zone = Marshal.StringToCoTaskMemUTF8(timeZone);
+        try { return action(new Native.Location(latitude, longitude, zone, method, madhab)); }
+        finally { Marshal.FreeCoTaskMem(zone); }
+    }
+
+    private static PrayerEvent? Lookup(PrayerTimes times, DateTimeOffset at, int direction)
+    {
+        var status = Native.PrayerLookup(Convert(times), at.ToUnixTimeMilliseconds(), direction, out var result);
+        if (status == Status.NoPrayer)
+            return null;
+        Check(status);
+        return new PrayerEvent(result.Prayer, FromUnixTimeMilliseconds(result.Time));
+    }
+
+    private static void Check(Status status)
+    {
+        if (status != Status.Ok)
+            throw new CalculationException(status);
+    }
+
+    private static string IsoDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static PrayerTimes Convert(Native.Table value) => new(
+        FromUnixTimeMilliseconds(value.Fajr), FromUnixTimeMilliseconds(value.Sunrise),
+        FromUnixTimeMilliseconds(value.Dhuhr), FromUnixTimeMilliseconds(value.Asr),
+        FromUnixTimeMilliseconds(value.Maghrib), FromUnixTimeMilliseconds(value.Isha));
+    private static Native.Table Convert(PrayerTimes value) => new()
+    {
+        Fajr = value.Fajr.ToUnixTimeMilliseconds(), Sunrise = value.Sunrise.ToUnixTimeMilliseconds(),
+        Dhuhr = value.Dhuhr.ToUnixTimeMilliseconds(), Asr = value.Asr.ToUnixTimeMilliseconds(),
+        Maghrib = value.Maghrib.ToUnixTimeMilliseconds(), Isha = value.Isha.ToUnixTimeMilliseconds()
+    };
+    private static DatedPrayerTimes Convert(Native.Dated value) => new(
+        new DateOnly(value.Date.Year, (int)value.Date.Month, (int)value.Date.Day), Convert(value.Times));
+    private static SolarMarkers Convert(Native.Solar value) => new(
+        FromUnixTimeMilliseconds(value.Sunrise), FromUnixTimeMilliseconds(value.SolarNoon),
+        FromUnixTimeMilliseconds(value.Sunset));
+    private static PrayerWindow? Convert(Native.Window value) => value.Available == 0 ? null : new(
+        FromUnixTimeMilliseconds(value.Start), FromUnixTimeMilliseconds(value.End));
+}

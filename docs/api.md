@@ -1,0 +1,106 @@
+# API reference
+
+QuranSource Adhan calculates five prayer times and sunrise as absolute instants. A timetable contains Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha in chronological order. Display those instants in the prayer location’s time zone.
+
+## Calculate a timetable
+
+Choose the input that matches what your application already has.
+
+| Input | Operation | Result |
+| --- | --- | --- |
+| A location’s calendar date | Calculate by date | Six prayer and sunrise instants |
+| An absolute instant, such as the current time | Calculate by instant | The location’s calendar date and the six instants |
+
+Both operations take latitude and longitude in decimal degrees, an IANA time zone, and a method or editable parameters. Latitude ranges from −90° to 90°, and longitude from −180° to 180°. Date strings use `YYYY-MM-DD` with years 0100 through 9999. Invalid dates and dates skipped by a time-zone change fail. A valid location can also have a day without a complete timetable.
+
+For example, `2026-12-31T20:00:00Z` belongs to `2027-01-01` in `Asia/Karachi`. Use the instant API when building a “today” view for that location.
+
+| Platform | By date | By instant | Date in the result |
+| --- | --- | --- | --- |
+| [JavaScript](../javascript/README.md) | `prayerTimes(options)` | `prayerTimesAt(configuration, at)` | ISO date string |
+| [Swift](../swift/README.md) | `prayerTimes(latitude:longitude:date:timeZone:method:madhab:)` | `prayerTimesAt(_:latitude:longitude:timeZone:method:madhab:)` | ISO date string |
+| [Java](../jvm/java/README.md) | `Adhan.prayerTimes(latitude, longitude, date, zone, method, madhab)` | `Adhan.prayerTimesAt(instant, latitude, longitude, zone, method, madhab)` | `LocalDate` |
+| [Kotlin/JVM](../jvm/kotlin/README.md) | `prayerTimes(latitude, longitude, date, timeZone, method, madhab)` | `prayerTimesAt(instant, latitude, longitude, timeZone, method, madhab)` | `LocalDate` |
+| [Rust](../rust/README.md) | `prayer_times(latitude, longitude, date, zone, method, madhab)` | `prayer_times_at(instant, latitude, longitude, zone, method, madhab)` | `chrono::NaiveDate` |
+| [Python](../python/README.md) | `calculator.prayer_times(date)` | `calculator.prayer_times_at(instant)` | `datetime.date` |
+| [.NET](../dotnet/README.md) | `calculator.PrayerTimes(date)` | `calculator.PrayerTimesAt(instant)` | `DateOnly` |
+| [C](../c/README.md) | `qsa_prayer_times(location, date, &out)` | `qsa_prayer_times_at(location, millis, &out)` | `qsa_date` |
+| [C++](../cpp/README.md) | `calculator.prayer_times(date)` | `calculator.prayer_times_at(instant)` | `std::chrono::year_month_day` |
+| [Objective-C](../objective-c/README.md) | `prayerTimesForDate:error:` | `prayerTimesAtInstant:error:` | ISO date string |
+
+## Calculation settings
+
+The named methods available on every platform are Muslim World League, Egyptian, Karachi, Umm al-Qura, Dubai, Moonsighting Committee, North America, Kuwait, Qatar, Singapore, Tehran, and Turkey.
+
+Named presets supply twilight angles, adjustments, and fixed intervals where applicable. Hanafi is the default wherever the Asr convention can be omitted. Choose Shafi for the earlier one-shadow calculation.
+
+| Platform | How to choose Shafi |
+| --- | --- |
+| JavaScript and TypeScript | Pass `madhab: "shafi"` or set editable `parameters.madhab = Madhab.Shafi`. |
+| Swift | Pass `madhab: .shafi` or set it on `PrayerCalculationParameters`. |
+| Java | Pass `Adhan.Madhab.SHAFI` to the overload or set it on `CalculationParameters`. |
+| Kotlin/JVM | Pass `madhab = PrayerMadhab.SHAFI` or set it on the calculation parameters. |
+| Rust | Pass `Madhab::Shafi` explicitly or set it on the calculation parameters. `Madhab::default()` returns Hanafi. |
+| Python | Pass `madhab=Madhab.SHAFI` to `Calculator`. |
+| C# / .NET | Pass `madhab: Madhab.Shafi` to `Calculator`. |
+| C++ | Pass `madhab::shafi` to `calculator`. |
+| C | Set the required `qsa_location.madhab` field to `QSA_SHAFI`. |
+| Objective-C | Pass the required `madhab:QSAMadhabShafi` argument to the initializer. |
+
+Editable settings expose twilight angles, minute offsets, a fixed Isha interval, rounding, and polar fallback. The default high-latitude rule limits Fajr and Isha using half the night from sunset to the following sunrise. The Moonsighting Committee preset uses its seasonal twilight convention. The separate astronomy API has observer settings for its sky events.
+
+| Platform | Create editable settings | Pass custom settings |
+| --- | --- | --- |
+| JavaScript | `CalculationMethod.Karachi()` or `new CalculationParameters(...)` | Use `parameters` in the configuration |
+| Swift | `PrayerCalculationMethod.karachi.parameters()` | Use the `parameters:` overload |
+| Java | `Adhan.Method.KARACHI.parameters(Adhan.Madhab.SHAFI)` | `Adhan.prayerTimesWithParameters(...)` or the instant overload |
+| Kotlin/JVM | `PrayerCalculationMethod.KARACHI.parameters(PrayerMadhab.SHAFI)` | Use the `parameters` overload |
+| Rust | `Method::Karachi.parameters(Madhab::Shafi)` | `prayer_times_with_parameters(...)` or `prayer_times_at_with_parameters(...)` |
+
+The Python, .NET, and C-family bindings expose the named presets, both Asr conventions, and configurable Duha buffers.
+
+## Prayer tools
+
+- **Current prayer** returns the latest of the five prayers at or before the given instant. Before Fajr it returns no result.
+- **Next prayer** returns the first of the five prayers strictly after the instant. From Isha onward it returns no result for that timetable. Consult the following timetable for a countdown that continues after Isha.
+- **Sunnah night times** divide the interval from Maghrib to the following local day’s Fajr. The last third begins two thirds of the way through that interval. The JavaScript helper calculates both timetables from its settings. Other platforms accept consecutive timetables.
+- **Qibla direction** returns the initial bearing in degrees clockwise from true north. A compass app handles magnetic declination separately.
+
+Current and next prayer lookups exclude sunrise. They return `null` in JavaScript, `nil` in Swift, an empty `Optional` in Java and Kotlin, and `None` in Rust when the timetable contains no matching prayer.
+
+## Prayer calendars
+
+Every package supports a calendar over an inclusive range of local dates. Each entry includes the civil date and its timetable. A single-day range returns one timetable. A reversed range, a civil date skipped by a time-zone change, or an unavailable timetable returns an error.
+
+| Platform | API | Result |
+| --- | --- | --- |
+| JavaScript | `prayerCalendar(options, endDate)` starting at `options.date` | Lazy iterator of `DatedPrayerTimes` |
+| Swift | `prayerCalendar(latitude:longitude:startDate:endDate:timeZone:method:madhab:)` | Array of `DatedPrayerTimes` |
+| Java | `Adhan.prayerCalendar(latitude, longitude, startDate, endDate, zone, method, madhab)` | List of `DatedPrayerTimes` |
+| Kotlin/JVM | `prayerCalendar(latitude, longitude, startDate, endDate, timeZone, method, madhab)` | List of `DatedPrayerTimes` |
+| Rust | `prayer_calendar(latitude, longitude, startDate, endDate, zone, method, madhab)` | Result containing a vector of `DatedPrayerTimes` |
+| Python | `calculator.prayer_calendar(first, last)` | List of `DatedPrayerTimes` |
+| .NET | `calculator.PrayerCalendar(first, last)` | Read-only list of `DatedPrayerTimes` |
+| C | `qsa_prayer_calendar(location, first, last, out, capacity, &required)` | Caller-owned array of `qsa_dated_timetable` |
+| C++ | `calculator.prayer_calendar(first, last)` | Vector of `dated_timetable` |
+| Objective-C | `prayerCalendarFrom:through:error:` | Array of `QSADatedPrayerTimes` |
+
+JavaScript reports a calculation failure when iteration reaches that date. The other packages calculate the range before returning.
+
+The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening Awwabin, Tahajjud, and Witr. Use its solar marker API for sunrise, solar transit, and sunset without prayer-method offsets.
+
+## Errors and astronomy
+
+| Platform | Invalid input or unavailable calculation |
+| --- | --- |
+| JavaScript | `RangeError` from the package’s calculation helpers |
+| Swift | `PrayerTimeError` with cases for coordinates, date, time zone, and an unavailable timetable |
+| Java and Kotlin | `IllegalArgumentException` for invalid input and `IllegalStateException` for an unavailable timetable |
+| Rust | `Err(PrayerTimeError)` with variants for coordinates, date, time zone, and an unavailable timetable |
+| Python | `CalculationError` with a `Status` |
+| .NET | `CalculationException` with a `Status` |
+| C | `qsa_status`, with a readable message from `qsa_status_message` |
+| C++ | `calculation_error` with a `qsa_status` |
+| Objective-C | `NSError` in the `QSAAdhanErrorDomain` domain |
+
+The [JavaScript astronomy API](../javascript/README.md#astronomy) exposes Sun and Moon positions, rise and set times, solar transit, twilight, lunar phase, and illumination. Rise, set, and twilight results use `null` when an event is absent from the local calendar date. An absent sky event is a normal result.

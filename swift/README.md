@@ -1,0 +1,47 @@
+# QuranSource Adhan for Swift
+
+Requires Swift 6 or later.
+
+## Add to an Xcode project
+
+From a local checkout, choose **File → Add Package Dependencies → Add Local** in Xcode. Select the repository root and add the `QuranSourceAdhan` library to your target.
+
+The repository root contains `Package.swift`. Source code lives in [swift/Sources](Sources) and tests in [swift/Tests](Tests).
+
+## Usage
+
+```swift
+import Foundation
+import QuranSourceAdhan
+
+let timeZone = "Asia/Karachi"
+let times = try prayerTimes(
+    latitude: 24.8607,
+    longitude: 67.0011,
+    date: "2027-01-01",
+    timeZone: timeZone,
+    method: .karachi,
+    madhab: .hanafi
+)
+
+let formatter = DateFormatter()
+formatter.timeStyle = .short
+formatter.timeZone = TimeZone(identifier: timeZone)
+print(formatter.string(from: times.fajr))
+```
+
+The result contains six Foundation `Date` values for the daily prayers and sunrise. The Asr calculation defaults to `.hanafi`. Pass `madhab: .shafi` to select Shafi. Invalid input and unavailable timetables throw `PrayerTimeError`.
+
+Use `prayerTimesAt(_:latitude:longitude:timeZone:method:madhab:)` to start with an instant such as `Date()`. Its `DatedPrayerTimes` result contains the local date string and the timetable.
+
+`PrayerCalculationMethod.allCases` lists the 12 presets. Call `method.parameters(madhab:)` to create editable angles, offsets, and rounding rules, then pass them to the `prayerTimes(..., parameters:)` overload.
+
+Call `qiblaDirection(latitude:longitude:)` for a bearing clockwise from true north. A timetable provides `currentPrayer(at:)` and `nextPrayer(at:)`. Use `sunnahTimes(for:followingDay:)` with consecutive local timetables to divide the night from Maghrib to Fajr.
+
+Use `prayerCalendar(latitude:longitude:startDate:endDate:timeZone:method:madhab:)` for an inclusive range of local dates. It returns an array of `DatedPrayerTimes` entries.
+
+Use `solarMarkers` and `prayerObservances` for [solar reference times and voluntary prayer windows](../docs/voluntary-prayers.md).
+
+Run `swift test` from the repository root to verify the package.
+
+[Back to QuranSource Adhan](../README.md)

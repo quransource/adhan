@@ -1,0 +1,26 @@
+# QuranSource Adhan for C# and .NET
+
+Build from the repository checkout using the .NET 8 SDK or newer and Rust 1.88 or newer. The project builds the native library for the SDK host platform and packages it alongside the managed assembly.
+
+```sh
+dotnet build dotnet/src/QuranSource.Adhan
+dotnet pack dotnet/src/QuranSource.Adhan --configuration Release
+```
+
+Reference the project from the checkout or install `QuranSource.Adhan` from a local NuGet source containing the built package. Each locally built NuGet package includes the native library for that build's runtime identifier.
+
+```csharp
+using QuranSource.Adhan;
+
+var adhan = new Calculator(24.8607, 67.0011, "Asia/Karachi", Method.Karachi, Madhab.Hanafi);
+var times = adhan.PrayerTimes(new DateOnly(2027, 1, 1));
+var today = adhan.PrayerTimesAt(DateTimeOffset.UtcNow);
+var windows = adhan.PrayerObservances(today.Date);
+Console.WriteLine($"{times.Fajr:O} {windows.Ishraq:O}");
+```
+
+The calculator defaults to Hanafi. Pass `madhab: Madhab.Shafi` to select Shafi.
+
+Times are UTC `DateTimeOffset` values. Use `PrayerCalendar`, `SolarMarkers`, and `QiblaDirection` for the other calculations. `Calculator.CurrentPrayer`, `NextPrayer`, and `SunnahTimes` accept existing timetables. Calculation failures throw `CalculationException` with a typed `Status`.
+
+Run `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` from the repository root to execute the package tests.
