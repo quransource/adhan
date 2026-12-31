@@ -1,6 +1,6 @@
 # QuranSource Adhan for C# and .NET
 
-Build from the repository checkout using the .NET 8 SDK or newer and Rust 1.88 or newer. The project builds the native library for the SDK host platform and packages it alongside the managed assembly.
+Build from the repository checkout using the .NET 8 SDK or newer, CMake 3.22 or newer, and a C11 compiler. The project builds the native library for the SDK host platform and packages it alongside the managed assembly.
 
 ```sh
 dotnet build dotnet/src/QuranSource.Adhan

@@ -96,7 +96,7 @@ static double seasonal_minutes(int32_t day, int32_t solstice, double latitude, c
 }
 
 int32_t qsa_engine_calculate(int32_t epoch_day, int32_t solstice_day,
-    double latitude, double longitude, QsaSolarSettings settings, int64_t times[QSA_EVENT_COUNT]) {
+    double latitude, double longitude, QsaSolarSettings settings, int64_t times[QSA_SOLAR_EVENT_COUNT]) {
     if (!(settings.fajr_angle >= 0 && settings.fajr_angle <= 90 &&
           settings.isha_angle >= 0 && settings.isha_angle <= 90 &&
           settings.maghrib_angle >= 0 && settings.maghrib_angle <= 90 &&
@@ -138,7 +138,7 @@ int32_t qsa_engine_calculate(int32_t epoch_day, int32_t solstice_day,
         ? crossing(solar, 1, atan(1 / (settings.shadow + tan(zenith)))) : NAN;
     const double events[] = { fmax(dawn, safe_fajr), solar.sunrise, solar.noon,
         asr, maghrib, isha };
-    for (int i = 0; i < QSA_EVENT_COUNT; ++i) {
+    for (int i = 0; i < QSA_SOLAR_EVENT_COUNT; ++i) {
         double minute = events[i] + settings.adjustments[i];
         if (settings.rounding == 0) minute = floor(minute + 0.5);
         if (settings.rounding == 1) minute = ceil(minute);

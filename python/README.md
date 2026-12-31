@@ -1,6 +1,6 @@
 # QuranSource Adhan for Python
 
-Build a wheel from the repository checkout with Python 3.10+ and Rust 1.88+.
+Build a wheel from the repository checkout with Python 3.10+, CMake 3.22+, and a C11 compiler.
 
 ```sh
 python -m pip wheel --no-deps ./python --wheel-dir ./python/dist

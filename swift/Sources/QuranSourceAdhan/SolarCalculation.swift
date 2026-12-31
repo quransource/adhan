@@ -23,7 +23,7 @@ func calculateTimetable(seed: Date, latitude: Double, longitude: Double,
         polar: parameters.polarCircleResolution.rawValue, rounding: parameters.rounding.rawValue,
         seasonal: parameters.method == .moonsightingCommittee ? 1 : 0, shafaq: parameters.shafaq.rawValue
     )
-    var times = [Int64](repeating: 0, count: Int(QSA_EVENT_COUNT))
+    var times = [Int64](repeating: 0, count: Int(QSA_SOLAR_EVENT_COUNT))
     guard qsa_engine_calculate(epochDay(seed), epochDay(solstice), latitude, longitude, settings, &times) == 1 else {
         return nil
     }

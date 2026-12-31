@@ -11,8 +11,8 @@ Use this guide for changes anywhere in the repository.
 | Java | `jvm/java/src/main/java/` | `jvm/java/src/test/java/` |
 | Kotlin/JVM | `jvm/kotlin/src/main/kotlin/` | `jvm/kotlin/src/test/kotlin/` |
 | Rust | `rust/src/` | `rust/tests/` |
-| Shared solar solver | `rust/engine/` | Rust and Swift precision suites |
-| C ABI | `c/src/`, `c/include/` | `c/tests/` |
+| Shared C solar solver | `rust/engine/` | C, Rust, and Swift precision suites |
+| C library and ABI | `c/src/`, `c/include/` | `c/tests/` |
 | C++ | `cpp/include/` | `cpp/tests/` |
 | Objective-C | `objective-c/src/`, `objective-c/include/` | `objective-c/tests/` |
 | Python | `python/src/` | `python/tests/` |
@@ -20,7 +20,7 @@ Use this guide for changes anywhere in the repository.
 
 Use [the architecture guide](docs/architecture.md) to locate build entry points and [the API reference](docs/api.md) for cross-platform contracts. Keep the Swift manifest at the repository root and the library and tests under `swift/`. Keep the shared Gradle wrapper and build files under `jvm/`. Keep Kotlin's calculation behavior in the Java implementation and Kotlin-specific conveniences in its façade. Keep astronomy imports behind the npm `./astronomy` entry point.
 
-Keep the public C ABI in `c/` and the shared solar solver in `rust/engine/`. Keep the equations, preset settings, and rounding aligned across the shared solver, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, Rust types, and bindings. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
+Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python and .NET bindings. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
 
 ## Public API and calculation changes
 

@@ -1,6 +1,8 @@
 # QuranSource Adhan for C
 
-The C11 header defines a versioned ABI over the Rust calculation core. Build from the repository checkout with Rust 1.88+ and CMake 3.22+. Build on the target platform.
+This library implements the prayer API in C11 and exposes a versioned C ABI. Build with CMake 3.22+ and a C11 compiler on the target platform. The C target compiles the shared solar solver directly from C source.
+
+The distribution embeds [IANA tzdb 2025b](https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz) for civil-date lookup, daylight-saving transitions, and IANA aliases. The bindings use the same bundled data on each platform. [Time-zone data maintenance](tools/README.md)
 
 ```sh
 cmake -S c -B c/build -DCMAKE_BUILD_TYPE=Release

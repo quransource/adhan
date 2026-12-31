@@ -14,7 +14,7 @@ flowchart TD
     Repo --> Native["c/ · versioned C ABI"]
     Repo --> Fixtures["test-fixtures/ · shared reference cases"]
     Kotlin -->|"Delegates calculations and validation"| Java
-    Native -->|"Uses"| Rust
+    Native -->|"Compiles C source"| Engine
     Rust --> Engine["rust/engine/ · shared C solar solver"]
     Swift --> Engine
     Cpp["cpp/ · C++20"] --> Native
@@ -50,11 +50,11 @@ The prayer solvers compute solar declination and the equation of time at each ca
 
 The Moonsighting Committee preset uses a seasonal twilight model with latitude-dependent dawn and dusk limits. Polar fallback can be configured in the editable settings APIs. Solar markers resolve from the requested day’s actual sunrise, transit, and sunset, so they can be available when the full prayer timetable is unavailable. [Moonsighting Committee methodology](https://www.moonsighting.com/how-we.html)
 
-The C solver is built into the Swift and Rust packages. The TypeScript and JVM ports use the same equations, presets, and rounding rules. Kotlin calls into Java, and the C ABI bindings use Rust for civil-date resolution and the higher-level prayer APIs.
+The C solar solver is built into the C, Swift, and Rust packages. The source lives in the Rust directory so Cargo can include it in the crate. CMake compiles it directly into the C library. The TypeScript and JVM ports use the same equations, presets, and rounding rules. Kotlin calls into Java.
 
 ## Native package boundary
 
-The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the Rust core for date resolution, ordering, and prayer calculations.
+The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows.
 
 ## Verification
 
@@ -64,4 +64,4 @@ The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones 
 
 [Shared fixture provenance](../test-fixtures/README.md) · [Local test commands](../AGENTS.md#verification) · [GitHub Actions workflow](../.github/workflows/test.yml)
 
-The native CI jobs run on Linux, macOS, and Windows. The macOS job also builds and tests Objective-C. Successful jobs archive the Python wheel, NuGet package, and CMake installation under `bindings-<runner>` in the workflow run.
+The native CI jobs run on Linux, macOS, and Windows. The Linux job also checks the C library with address and undefined-behavior sanitizers. The macOS job also builds and tests Objective-C. Successful jobs archive the Python wheel, NuGet package, and CMake installation under `bindings-<runner>` in the workflow run.

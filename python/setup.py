@@ -35,12 +35,18 @@ class BuildLibrary(build_py):
             name = "libquransource_adhan_native.so"
         destination = Path(self.build_lib) / "quransource_adhan"
         with TemporaryDirectory(prefix="adhan-wheel-") as target:
+            output = Path(target) / "lib"
+            build = Path(target) / "build"
             subprocess.run(
-                ["cargo", "build", "--release", "--locked", "--manifest-path",
-                 str(REPOSITORY / "c" / "Cargo.toml"), "--target-dir", target],
+                ["cmake", "-S", str(REPOSITORY / "c"), "-B", str(build),
+                 "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
+                 "-DQSA_BUILD_CPP=OFF", "-DQSA_BUILD_OBJC=OFF",
+                 f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE={output}",
+                 f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE={output}"],
                 check=True,
             )
-            shutil.copy2(Path(target) / "release" / name, destination / name)
+            subprocess.run(["cmake", "--build", str(build), "--config", "Release"], check=True)
+            shutil.copy2(output / name, destination / name)
         shutil.copy2(REPOSITORY / "LICENSE", destination / "LICENSE")
 
 

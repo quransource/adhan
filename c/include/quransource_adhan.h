@@ -8,6 +8,14 @@
 extern "C" {
 #endif
 
+#if defined(QSA_BUILD_SHARED) && defined(_WIN32)
+#define QSA_API __declspec(dllexport)
+#elif defined(QSA_BUILD_SHARED) && (defined(__GNUC__) || defined(__clang__))
+#define QSA_API __attribute__((visibility("default")))
+#else
+#define QSA_API
+#endif
+
 #define QSA_ABI_VERSION UINT32_C(1)
 
 typedef int32_t qsa_status;
@@ -62,9 +70,9 @@ typedef struct {
     int64_t middle_of_the_night, last_third_of_the_night, following_fajr;
 } qsa_observances;
 
-uint32_t qsa_abi_version(void);
+QSA_API uint32_t qsa_abi_version(void);
 /* The returned message is immutable, NUL-terminated, and owned by the library. */
-const char *qsa_status_message(qsa_status status);
+QSA_API const char *qsa_status_message(qsa_status status);
 
 /*
  * Pass NUL-terminated UTF-8 date and IANA time-zone strings. Date strings use
@@ -72,23 +80,25 @@ const char *qsa_status_message(qsa_status status);
  * valid, aligned, and non-overlapping for the duration of each call.
  * Out parameters are written only on success unless specified below.
  */
-qsa_status qsa_prayer_times(qsa_location location, const char *date, qsa_timetable *out);
-qsa_status qsa_prayer_times_at(qsa_location location, int64_t instant, qsa_dated_timetable *out);
-qsa_status qsa_solar_markers(qsa_location location, const char *date, qsa_solar_times *out);
+QSA_API qsa_status qsa_prayer_times(qsa_location location, const char *date, qsa_timetable *out);
+QSA_API qsa_status qsa_prayer_times_at(qsa_location location, int64_t instant, qsa_dated_timetable *out);
+QSA_API qsa_status qsa_solar_markers(qsa_location location, const char *date, qsa_solar_times *out);
 /* Ishraq is the start of Duha if available. Witr shares the Tahajjud window. */
-qsa_status qsa_prayer_observances(qsa_location location, const char *date,
+QSA_API qsa_status qsa_prayer_observances(qsa_location location, const char *date,
     uint32_t minutes_after_sunrise, uint32_t minutes_before_solar_noon, qsa_observances *out);
-qsa_status qsa_qibla_direction(double latitude, double longitude, double *out);
-qsa_status qsa_sunnah_times(const qsa_timetable *today, const qsa_timetable *following, qsa_night_times *out);
-qsa_status qsa_prayer_lookup(const qsa_timetable *times, int64_t instant, int32_t direction, qsa_prayer_event *out);
+QSA_API qsa_status qsa_qibla_direction(double latitude, double longitude, double *out);
+QSA_API qsa_status qsa_sunnah_times(const qsa_timetable *today, const qsa_timetable *following, qsa_night_times *out);
+QSA_API qsa_status qsa_prayer_lookup(const qsa_timetable *times, int64_t instant, int32_t direction, qsa_prayer_event *out);
 
 /*
  * Inclusive date range. Query size with out == NULL and capacity == 0
  * (validates dates only). On QSA_BUFFER_TOO_SMALL, required receives the
  * necessary entry count. On other errors, the entries and required are unchanged.
  */
-qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const char *last,
+QSA_API qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const char *last,
     qsa_dated_timetable *out, size_t capacity, size_t *required);
+
+#undef QSA_API
 
 #ifdef __cplusplus
 }

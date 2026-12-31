@@ -10,21 +10,23 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/quransource/adhan</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <CargoExecutable Condition="'$(CargoExecutable)' == ''">cargo</CargoExecutable>
-    <NativeManifest>$(MSBuildThisFileDirectory)../../../c/Cargo.toml</NativeManifest>
-    <NativeTargetDir>$(MSBuildThisFileDirectory)obj/native</NativeTargetDir>
+    <CMakeExecutable Condition="'$(CMakeExecutable)' == ''">cmake</CMakeExecutable>
+    <NativeSourceDir>$(MSBuildThisFileDirectory)../../../c</NativeSourceDir>
+    <NativeTargetDir>$(MSBuildThisFileDirectory)obj/native-cmake</NativeTargetDir>
+    <NativeOutputDir>$(NativeTargetDir)/lib</NativeOutputDir>
     <NativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libquransource_adhan_native.dylib</NativeFile>
     <NativeFile Condition="$([MSBuild]::IsOSPlatform('Linux'))">libquransource_adhan_native.so</NativeFile>
     <NativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">quransource_adhan_native.dll</NativeFile>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
-    <None Include="$(NativeTargetDir)/release/$(NativeFile)"
+    <None Include="$(NativeOutputDir)/$(NativeFile)"
           Link="$(NativeFile)" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" Pack="true"
           PackagePath="runtimes/$(NETCoreSdkRuntimeIdentifier)/native/" />
   </ItemGroup>
   <Target Name="BuildAdhanNative" BeforeTargets="PrepareForBuild">
-    <Exec Command="&quot;$(CargoExecutable)&quot; build --release --locked --manifest-path &quot;$(NativeManifest)&quot; --target-dir &quot;$(NativeTargetDir)&quot;" />
+    <Exec Command="&quot;$(CMakeExecutable)&quot; -S &quot;$(NativeSourceDir)&quot; -B &quot;$(NativeTargetDir)&quot; -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF &quot;-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE=$(NativeOutputDir)&quot; &quot;-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$(NativeOutputDir)&quot;" />
+    <Exec Command="&quot;$(CMakeExecutable)&quot; --build &quot;$(NativeTargetDir)&quot; --config Release" />
   </Target>
 </Project>

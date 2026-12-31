@@ -2,7 +2,7 @@
 
 QuranSource Adhan is an MIT-licensed library for calculating Islamic prayer times. Give it coordinates, a local calendar date, a time zone, and a calculation method. It returns Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha as absolute times you can display in the location’s time zone.
 
-The prayer calculation code lives in this repository. Swift and Rust share a C solar engine, Java and Kotlin share a JVM implementation, and the npm package implements the equations in TypeScript.
+The prayer calculation code lives in this repository. The C, Swift, and Rust packages share a solar solver written in C. Java and Kotlin share a JVM implementation, and the npm package implements the equations in TypeScript.
 
 ## Choose your package
 
@@ -112,7 +112,7 @@ Use `quransource_adhan` in Rust imports. [Rust guide](rust/README.md)
 
 ### Python
 
-Use Python 3.10 or later, Rust 1.88 or later, and a C compiler. In your app’s active Python environment, run:
+Use Python 3.10 or later, CMake 3.22 or later, and a C11 compiler. In your app’s active Python environment, run:
 
 ```sh
 python -m pip install "/path/to/adhan/python"
@@ -122,7 +122,7 @@ Pip builds and installs a wheel for your platform. Use `from quransource_adhan i
 
 ### C# and .NET
 
-Use the .NET 8 SDK or later, Rust 1.88 or later, and a C compiler. Build the NuGet package from the checkout root.
+Use the .NET 8 SDK or later, CMake 3.22 or later, and a C11 compiler. Build the NuGet package from the checkout root.
 
 ```sh
 dotnet pack dotnet/src/QuranSource.Adhan --configuration Release --output ./artifacts/nuget
@@ -138,7 +138,7 @@ The package includes the native library for the operating system and architectur
 
 ### C, C++, and Objective-C
 
-Use CMake 3.22 or later, Rust 1.88 or later, and platform compilers. The default build includes C++20 and builds the Objective-C wrapper on macOS. For a C-only build, add `-DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF` to the configure command.
+Use CMake 3.22 or later and a C11 compiler for C. The optional wrappers also require a C++20 compiler or the macOS Objective-C toolchain. The default build includes C++20 and builds the Objective-C wrapper on macOS. For a C-only build, add `-DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF` to the configure command.
 
 ```sh
 cmake -S c -B c/build -DCMAKE_BUILD_TYPE=Release
@@ -219,7 +219,7 @@ These are calculated prayer times. A mosque’s congregation schedule depends on
 | [javascript](javascript) | npm package source, declarations build, and tests |
 | [jvm](jvm) | One Gradle build with [Java](jvm/java) and [Kotlin/JVM](jvm/kotlin) packages |
 | [rust](rust) | Cargo library and integration tests |
-| [c](c) | Shared native ABI and CMake build |
+| [c](c) | C11 prayer library, bundled time-zone data, tests, and CMake build |
 | [cpp](cpp) · [objective-c](objective-c) | C++ and macOS Foundation wrappers |
 | [python](python) · [dotnet](dotnet) | Python wheel and .NET/NuGet package |
 | [test-fixtures](test-fixtures) | Shared regression timetables |
@@ -236,9 +236,9 @@ Run these commands from the repository root.
 | Swift | Swift 6 or later | `swift test` |
 | Java and Kotlin | JDK 17 | `./jvm/gradlew -p jvm :java:test :kotlin:test` |
 | Rust | Rust 1.88 or later and a C compiler | `cargo test --locked --manifest-path rust/Cargo.toml` |
-| C, C++, and Objective-C | CMake 3.22+, Rust 1.88+ and the target platform compiler | `cmake -S c -B c/build`, `cmake --build c/build`, `ctest --test-dir c/build` |
-| Python | Python 3.10+ and Rust 1.88+ | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
-| C# / .NET | .NET 8 SDK and Rust 1.88+ | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
+| C, C++, and Objective-C | CMake 3.22+ and target platform compilers | `cmake -S c -B c/build`, `cmake --build c/build`, `ctest --test-dir c/build` |
+| Python | Python 3.10+, CMake 3.22+, and a C11 compiler | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
+| C# / .NET | .NET 8 SDK, CMake 3.22+, and a C11 compiler | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
 
 The [shared timetable fixtures](test-fixtures/prayer-times.csv) cover Karachi, Muslim World League, and North America, plus both Asr conventions, leap day, daylight-saving transitions, high latitudes, and both sides of the International Date Line. Separate [instant-to-date fixtures](test-fixtures/instant-dates.csv) check local date resolution. Each package also tests its supported presets. For a calculation issue, include the coordinates, date, time zone, method, and Asr convention.
 
