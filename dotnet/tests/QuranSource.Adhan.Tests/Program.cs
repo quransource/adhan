@@ -8,6 +8,28 @@ var defaultTimes = new Calculator(24.8607, 67.0011, "Asia/Karachi", Method.Karac
 var shafiTimes = new Calculator(24.8607, 67.0011, "Asia/Karachi", Method.Karachi, Madhab.Shafi).PrayerTimes(date);
 Check(defaultTimes == times && shafiTimes.Asr < times.Asr, "Hanafi default and Shafi override");
 Check(times.Fajr == new DateTimeOffset(2027, 1, 1, 0, 55, 0, TimeSpan.Zero), "Karachi Fajr");
+var observer = new SkyObserver(24.8607, 67.0011);
+var skyTime = DateTimeOffset.FromUnixTimeMilliseconds(1798804800000);
+var sun = Sky.SunTimes(observer, date, "Asia/Karachi");
+Check(Math.Abs(sun.Sunrise!.Value.ToUnixTimeMilliseconds() - 1798769796439) < 2000, "astronomy sunrise");
+var moon = Sky.MoonTimes(observer, date, "Asia/Karachi");
+Check(Math.Abs(moon.Moonrise!.Value.ToUnixTimeMilliseconds() - 1798749211813) < 2000, "astronomy moonrise");
+Check(Math.Abs(Sky.SkyPosition(SkyBody.Moon, skyTime, observer).AltitudeDegrees + 52.83878) < 0.03, "Moon altitude");
+Check(Math.Abs(Sky.MoonPhase(skyTime).IlluminatedFraction - 0.33021) < 0.001, "Moon illumination");
+var quarter = Sky.NextMoonQuarter(skyTime);
+Check(quarter.Phase == MoonQuarterName.NewMoon && Math.Abs(quarter.Time.ToUnixTimeMilliseconds() - 1799353505910) < 2000,
+    "next lunar quarter");
+var settings = CalculationParameters.ForMethod(Method.Karachi);
+Check(times.TimeForPrayer(Prayer.Sunrise) == times.Sunrise, "named sunrise lookup");
+Check(CalculationParameters.RecommendedHighLatitudeRule(-60) == HighLatitudeRule.SeventhOfNight, "rule recommendation");
+Check(settings.NightPortions() == (0.5, 0.5), "night portions");
+settings.Adjustments.Fajr = 3;
+var custom = new Calculator(24.8607, 67.0011, "Asia/Karachi", settings);
+var adjusted = custom.PrayerTimes(date);
+Check(adjusted.Fajr == times.Fajr.AddMinutes(3), "editable Fajr adjustment");
+Check(custom.PrayerTimesAt(skyTime).Times == adjusted, "editable instant lookup");
+Check(custom.PrayerCalendar(date, date)[0].Times == adjusted, "editable calendar");
+Check(custom.PrayerObservances(date).FollowingFajr == custom.PrayerTimes(date.AddDays(1)).Fajr, "editable observances");
 var dated = calculator.PrayerTimesAt(new DateTimeOffset(2026, 12, 31, 20, 0, 0, TimeSpan.Zero));
 Check(dated.Date == date && dated.Times == times, "local date rollover");
 var calendar = calculator.PrayerCalendar(new DateOnly(2028, 2, 28), new DateOnly(2028, 3, 1));

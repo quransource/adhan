@@ -37,12 +37,55 @@ static bool valid_preset(qsa_location location) {
         && (location.madhab == QSA_SHAFI || location.madhab == QSA_HANAFI);
 }
 
-static qsa_status init_context(qsa_location location, bool use_preset, qsa_context *context) {
+qsa_status qsa_parameters_for_method(int32_t method, int32_t madhab, qsa_parameters *out) {
+    if (!out || (madhab != QSA_SHAFI && madhab != QSA_HANAFI)
+        || method < QSA_CUSTOM || (method >= 0 && (size_t)method >= sizeof presets / sizeof presets[0])) {
+        return QSA_INVALID_ARGUMENT;
+    }
+    const QsaSolarSettings selected = method == QSA_CUSTOM ? (QsaSolarSettings){0} : presets[method];
+    const double *offsets = selected.adjustments;
+    *out = (qsa_parameters){.fajr_angle = selected.fajr_angle, .isha_angle = selected.isha_angle,
+        .maghrib_angle = selected.maghrib_angle, .isha_interval = selected.isha_interval,
+        .method_adjustments = {offsets[0], offsets[1], offsets[2], offsets[3], offsets[4], offsets[5]},
+        .method = method, .madhab = madhab, .rounding = selected.rounding};
+    return QSA_OK;
+}
+
+static bool valid_angle(double angle) {
+    return angle >= 0 && angle <= 90;
+}
+
+static bool apply_parameters(const qsa_parameters *p, QsaSolarSettings *out) {
+    if ((p->madhab != QSA_SHAFI && p->madhab != QSA_HANAFI)
+        || p->method < QSA_CUSTOM || (p->method >= 0 && (size_t)p->method >= sizeof presets / sizeof presets[0])
+        || p->high_latitude < QSA_MIDDLE_OF_NIGHT || p->high_latitude > QSA_TWILIGHT_ANGLE
+        || p->polar < QSA_POLAR_UNRESOLVED || p->polar > QSA_NEAREST_DATE
+        || p->rounding < QSA_ROUND_NEAREST || p->rounding > QSA_ROUND_NONE
+        || p->shafaq < QSA_SHAFAQ_GENERAL || p->shafaq > QSA_SHAFAQ_ABYAD
+        || !valid_angle(p->fajr_angle) || !valid_angle(p->isha_angle) || !valid_angle(p->maghrib_angle)
+        || !isfinite(p->isha_interval) || p->isha_interval < 0) return false;
+    const qsa_adjustments a = p->adjustments, m = p->method_adjustments;
+    *out = (QsaSolarSettings){.fajr_angle = p->fajr_angle, .isha_angle = p->isha_angle,
+        .maghrib_angle = p->maghrib_angle, .isha_interval = p->isha_interval,
+        .adjustments = {a.fajr + m.fajr, a.sunrise + m.sunrise, a.dhuhr + m.dhuhr,
+                        a.asr + m.asr, a.maghrib + m.maghrib, a.isha + m.isha},
+        .shadow = p->madhab == QSA_HANAFI ? 2 : 1, .high_latitude = p->high_latitude,
+        .polar = p->polar, .rounding = p->rounding, .shafaq = p->shafaq,
+        .seasonal = p->method == QSA_MOONSIGHTING_COMMITTEE};
+    for (size_t i = 0; i < QSA_SOLAR_EVENT_COUNT; ++i) {
+        if (!isfinite(out->adjustments[i])) return false;
+    }
+    return true;
+}
+
+static qsa_status init_context(qsa_location location, bool use_preset, const qsa_parameters *p,
+    qsa_context *context) {
     if (!qsa_valid_utf8(location.time_zone)) return QSA_INVALID_ARGUMENT;
     if (!qsa_valid_coordinates(location.latitude, location.longitude)) return QSA_INVALID_COORDINATES;
     const qsa_zone *zone = qsa_find_zone(location.time_zone);
     if (!zone) return QSA_INVALID_TIME_ZONE;
     *context = (qsa_context){.location = location, .zone = zone};
+    if (p) return apply_parameters(p, &context->settings) ? QSA_OK : QSA_INVALID_ARGUMENT;
     if (use_preset) {
         context->settings = presets[location.method];
         context->settings.shadow = location.madhab == QSA_HANAFI ? 2 : 1;
@@ -104,25 +147,25 @@ static qsa_status markers_on_day(const qsa_context *context, int32_t day, qsa_so
     return status;
 }
 
-qsa_status qsa_prayer_times(qsa_location location, const char *date, qsa_timetable *out) {
-    if (!out || !valid_preset(location)) return QSA_INVALID_ARGUMENT;
+static qsa_status times(qsa_location location, const char *date, const qsa_parameters *p, qsa_timetable *out) {
+    if (!out || (!p && !valid_preset(location))) return QSA_INVALID_ARGUMENT;
     int32_t day;
     qsa_status status = qsa_parse_date(date, &day);
     if (status != QSA_OK) return status;
     qsa_context context;
-    status = init_context(location, true, &context);
+    status = init_context(location, true, p, &context);
     return status == QSA_OK ? timetable_on_day(&context, day, out) : status;
 }
 
-qsa_status qsa_prayer_times_at(qsa_location location, int64_t instant, qsa_dated_timetable *out) {
-    if (!out || !valid_preset(location)) return QSA_INVALID_ARGUMENT;
+static qsa_status times_at(qsa_location location, int64_t instant, const qsa_parameters *p, qsa_dated_timetable *out) {
+    if (!out || (!p && !valid_preset(location))) return QSA_INVALID_ARGUMENT;
     const int64_t earliest = (int64_t)(qsa_epoch_day((qsa_date){QSA_MIN_YEAR, 1, 1}) - 1)
         * QSA_DAY_SECONDS * 1000;
     const int64_t end = (int64_t)(qsa_epoch_day((qsa_date){QSA_MAX_YEAR + 1, 1, 1}) + 1)
         * QSA_DAY_SECONDS * 1000;
     if (instant < earliest || instant >= end) return QSA_INVALID_DATE;
     qsa_context context;
-    qsa_status status = init_context(location, true, &context);
+    qsa_status status = init_context(location, true, p, &context);
     if (status != QSA_OK) return status;
 
     const int32_t day = qsa_local_day(context.zone, qsa_floor_div(instant, 1000));
@@ -138,7 +181,7 @@ qsa_status qsa_solar_markers(qsa_location location, const char *date, qsa_solar_
     qsa_status status = qsa_parse_date(date, &day);
     if (status != QSA_OK) return status;
     qsa_context context;
-    status = init_context(location, false, &context);
+    status = init_context(location, false, NULL, &context);
     return status == QSA_OK ? markers_on_day(&context, day, out) : status;
 }
 
@@ -149,14 +192,14 @@ static qsa_window window(int64_t start, int64_t end) {
 static int64_t later(int64_t first, int64_t second) { return first > second ? first : second; }
 static int64_t earlier(int64_t first, int64_t second) { return first < second ? first : second; }
 
-qsa_status qsa_prayer_observances(qsa_location location, const char *date, uint32_t after, uint32_t before,
+static qsa_status observances(qsa_location location, const char *date, const qsa_parameters *p, uint32_t after, uint32_t before,
     qsa_observances *out) {
-    if (!out || !valid_preset(location)) return QSA_INVALID_ARGUMENT;
+    if (!out || (!p && !valid_preset(location))) return QSA_INVALID_ARGUMENT;
     int32_t day;
     qsa_status status = qsa_parse_date(date, &day);
     if (status != QSA_OK) return status;
     qsa_context context;
-    status = init_context(location, true, &context);
+    status = init_context(location, true, p, &context);
     if (status != QSA_OK) return status;
 
     qsa_timetable today, following;
@@ -188,7 +231,7 @@ qsa_status qsa_prayer_observances(qsa_location location, const char *date, uint3
     return QSA_OK;
 }
 
-qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const char *last,
+static qsa_status calendar(qsa_location location, const char *first, const char *last, const qsa_parameters *p,
     qsa_dated_timetable *out, size_t capacity, size_t *required) {
     if (!required || (!out && capacity)) return QSA_INVALID_ARGUMENT;
     int32_t start, end;
@@ -203,9 +246,9 @@ qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const c
         return out ? QSA_BUFFER_TOO_SMALL : QSA_OK;
     }
 
-    if (!valid_preset(location)) return QSA_INVALID_ARGUMENT;
+    if (!p && !valid_preset(location)) return QSA_INVALID_ARGUMENT;
     qsa_context context;
-    status = init_context(location, true, &context);
+    status = init_context(location, true, p, &context);
     if (status != QSA_OK) return status;
     if (count > SIZE_MAX / sizeof *out) return QSA_INTERNAL_ERROR;
     qsa_dated_timetable *entries = malloc(count * sizeof *entries);
@@ -222,4 +265,68 @@ qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const c
     }
     free(entries);
     return status;
+}
+
+
+qsa_status qsa_prayer_times(qsa_location location, const char *date, qsa_timetable *out) {
+    return times(location, date, NULL, out);
+}
+
+qsa_status qsa_prayer_times_with_parameters(qsa_location location, const char *date,
+    const qsa_parameters *p, qsa_timetable *out) {
+    return p ? times(location, date, p, out) : QSA_INVALID_ARGUMENT;
+}
+
+qsa_status qsa_prayer_times_at(qsa_location location, int64_t instant, qsa_dated_timetable *out) {
+    return times_at(location, instant, NULL, out);
+}
+
+qsa_status qsa_prayer_times_at_with_parameters(qsa_location location, int64_t instant,
+    const qsa_parameters *p, qsa_dated_timetable *out) {
+    return p ? times_at(location, instant, p, out) : QSA_INVALID_ARGUMENT;
+}
+
+qsa_status qsa_prayer_observances(qsa_location location, const char *date, uint32_t after,
+    uint32_t before, qsa_observances *out) {
+    return observances(location, date, NULL, after, before, out);
+}
+
+qsa_status qsa_prayer_observances_with_parameters(qsa_location location, const char *date,
+    const qsa_parameters *p, uint32_t after, uint32_t before, qsa_observances *out) {
+    return p ? observances(location, date, p, after, before, out) : QSA_INVALID_ARGUMENT;
+}
+
+qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const char *last,
+    qsa_dated_timetable *out, size_t capacity, size_t *required) {
+    return calendar(location, first, last, NULL, out, capacity, required);
+}
+
+qsa_status qsa_prayer_calendar_with_parameters(qsa_location location, const char *first, const char *last,
+    const qsa_parameters *p, qsa_dated_timetable *out, size_t capacity, size_t *required) {
+    return p ? calendar(location, first, last, p, out, capacity, required) : QSA_INVALID_ARGUMENT;
+}
+
+
+qsa_status qsa_recommended_high_latitude_rule(double latitude, int32_t *out) {
+    if (!out) return QSA_INVALID_ARGUMENT;
+    if (!qsa_valid_coordinates(latitude, 0)) return QSA_INVALID_COORDINATES;
+    *out = fabs(latitude) > 48 ? QSA_SEVENTH_OF_NIGHT : QSA_MIDDLE_OF_NIGHT;
+    return QSA_OK;
+}
+
+qsa_status qsa_night_portions(const qsa_parameters *p, qsa_night_portions_result *out) {
+    if (!p || !out) return QSA_INVALID_ARGUMENT;
+    const double common = p->high_latitude == QSA_SEVENTH_OF_NIGHT ? 1.0 / 7 : 0.5;
+    switch (p->high_latitude) {
+        case QSA_MIDDLE_OF_NIGHT:
+        case QSA_SEVENTH_OF_NIGHT:
+            *out = (qsa_night_portions_result){common, common};
+            return QSA_OK;
+        case QSA_TWILIGHT_ANGLE:
+            if (!valid_angle(p->fajr_angle) || !valid_angle(p->isha_angle)) return QSA_INVALID_ARGUMENT;
+            *out = (qsa_night_portions_result){p->fajr_angle / 60, p->isha_angle / 60};
+            return QSA_OK;
+        default:
+            return QSA_INVALID_ARGUMENT;
+    }
 }

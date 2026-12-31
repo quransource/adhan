@@ -65,3 +65,13 @@ qsa_status qsa_prayer_lookup(const qsa_timetable *times, int64_t instant, int32_
     *out = (qsa_prayer_event){prayers[match], match};
     return QSA_OK;
 }
+
+
+qsa_status qsa_time_for_prayer(const qsa_timetable *times, int32_t prayer, int64_t *out) {
+    if (!out || prayer < QSA_FAJR || prayer > QSA_SUNRISE) return QSA_INVALID_ARGUMENT;
+    const qsa_status status = validate_timetable(times);
+    if (status != QSA_OK) return status;
+    const int64_t events[] = {times->fajr, times->dhuhr, times->asr, times->maghrib, times->isha, times->sunrise};
+    *out = events[prayer];
+    return QSA_OK;
+}

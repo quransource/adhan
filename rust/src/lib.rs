@@ -4,6 +4,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, Offset, TimeZone, Utc};
 use chrono_tz::Tz;
 use std::fmt;
 
+pub mod astronomy;
 mod calculation;
 mod calendar;
 mod observances;

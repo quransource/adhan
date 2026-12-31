@@ -5,6 +5,7 @@ import java.time.Instant
 
 typealias PrayerCalculationMethod = Adhan.Method
 typealias PrayerCalculationParameters = com.quransource.adhan.CalculationParameters
+typealias HighLatitudeRule = com.quransource.adhan.CalculationParameters.HighLatitudeRule
 typealias PrayerMadhab = Adhan.Madhab
 typealias DailyPrayerTimes = com.quransource.adhan.DailyPrayerTimes
 typealias DatedPrayerTimes = com.quransource.adhan.DatedPrayerTimes

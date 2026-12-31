@@ -15,7 +15,7 @@ typedef NS_ENUM(int32_t, QSAMethod) {
 typedef NS_ENUM(int32_t, QSAMadhab) { QSAMadhabShafi = QSA_SHAFI, QSAMadhabHanafi = QSA_HANAFI };
 typedef NS_ENUM(int32_t, QSAPrayer) {
     QSAPrayerFajr = QSA_FAJR, QSAPrayerDhuhr = QSA_DHUHR, QSAPrayerAsr = QSA_ASR,
-    QSAPrayerMaghrib = QSA_MAGHRIB, QSAPrayerIsha = QSA_ISHA,
+    QSAPrayerMaghrib = QSA_MAGHRIB, QSAPrayerIsha = QSA_ISHA, QSAPrayerSunrise = QSA_SUNRISE,
 };
 
 @interface QSAPrayerTimes : NSObject
@@ -25,6 +25,8 @@ typedef NS_ENUM(int32_t, QSAPrayer) {
 @property(nonatomic, readonly) NSDate *asr;
 @property(nonatomic, readonly) NSDate *maghrib;
 @property(nonatomic, readonly) NSDate *isha;
+/// Returns a named prayer or sunrise instant from the timetable.
+- (nullable NSDate *)timeForPrayer:(QSAPrayer)prayer error:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -76,18 +78,30 @@ typedef NS_ENUM(int32_t, QSAPrayer) {
 @interface QSACalculator : NSObject
 - (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
                           method:(QSAMethod)method madhab:(QSAMadhab)madhab NS_DESIGNATED_INITIALIZER;
+/// Creates a calculator with a copy of the supplied editable settings.
+- (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
+                      parameters:(qsa_parameters)parameters;
 - (instancetype)init NS_UNAVAILABLE;
+/// Calculates the timetable for a local date in YYYY-MM-DD format.
 - (nullable QSAPrayerTimes *)prayerTimesForDate:(NSString *)date error:(NSError **)error;
+/// Resolves the instant to the location’s civil date and calculates the timetable.
 - (nullable QSADatedPrayerTimes *)prayerTimesAtInstant:(NSDate *)instant error:(NSError **)error;
+/// Calculates every local date in the inclusive range.
 - (nullable NSArray<QSADatedPrayerTimes *> *)prayerCalendarFrom:(NSString *)first through:(NSString *)last
                                                          error:(NSError **)error;
+/// Returns sunrise, solar transit, and sunset without prayer adjustments.
 - (nullable QSASolarMarkers *)solarMarkersForDate:(NSString *)date error:(NSError **)error;
+/// Returns voluntary prayer windows with the supplied morning buffers in minutes.
 - (nullable QSAPrayerObservances *)prayerObservancesForDate:(NSString *)date
                                        minutesAfterSunrise:(uint32_t)after
                                      minutesBeforeSolarNoon:(uint32_t)before error:(NSError **)error;
+/// Returns the Qibla bearing clockwise from true north in degrees.
 - (nullable NSNumber *)qiblaDirectionWithError:(NSError **)error;
+/// Returns the latest obligatory prayer at or before the instant, or nil without an error.
 + (nullable QSAPrayerEvent *)currentPrayerIn:(QSAPrayerTimes *)times at:(NSDate *)instant error:(NSError **)error;
+/// Returns the next obligatory prayer strictly after the instant, or nil without an error.
 + (nullable QSAPrayerEvent *)nextPrayerIn:(QSAPrayerTimes *)times at:(NSDate *)instant error:(NSError **)error;
+/// Divides the night from the supplied Maghrib to the following Fajr.
 + (nullable QSANightTimes *)sunnahTimesFor:(QSAPrayerTimes *)today
                                 following:(QSAPrayerTimes *)following error:(NSError **)error;
 @end

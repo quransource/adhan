@@ -2,6 +2,7 @@
 #define QSA_SOLAR_H
 
 #include <stdint.h>
+#include "qsa_astronomy.h"
 
 enum {
     QSA_SOLAR_FAJR, QSA_SOLAR_SUNRISE, QSA_SOLAR_DHUHR, QSA_SOLAR_ASR, QSA_SOLAR_MAGHRIB, QSA_SOLAR_ISHA,

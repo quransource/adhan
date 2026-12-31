@@ -42,7 +42,7 @@ flowchart LR
     Tomorrow["Following local day's Fajr"] --> Windows
 ```
 
-See the [API reference](api.md) for error behavior and the [voluntary prayer guide](voluntary-prayers.md) for the time intervals. JavaScript also exposes a separate astronomy entry point.
+See the [API reference](api.md) for error behavior and the [voluntary prayer guide](voluntary-prayers.md) for the time intervals. Every package exposes astronomy operations for the Sun and Moon. Those operations use the same ephemeris release and separate observer settings from the prayer timetable. [Astronomy APIs](api.md#astronomy)
 
 ## Solar model
 
@@ -54,13 +54,13 @@ The C solar solver is built into the C, Swift, and Rust packages. The source liv
 
 ## Native package boundary
 
-The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows.
+The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows. It also compiles the shared C astronomy adapter, which Swift and Rust use directly. The JVM and JavaScript packages use the corresponding implementations of the same ephemeris.
 
 ## Verification
 
 - **Shared timetables** exercise the same input dates across packages with a one-minute tolerance for the historical baseline. The precision tests compare 48 solar-date cases with an independent astronomical model across both hemispheres and the International Date Line. TypeScript also checks Fajr, Isha, and both Asr conventions against independent altitude crossings.
 - **Calendar tests** compare inclusive ranges with the single-day API, including leap day, DST, year boundaries, and skipped local dates.
-- **Package tests** cover public entry points and runtime behavior. The JavaScript suite also checks the generated declarations using NodeNext and Bundler resolution.
+- **Package tests** exercise the public prayer and astronomy operations, including the Karachi solar and lunar reference values, absent polar events, and editable settings in the native bindings. The JavaScript suite also checks the generated declarations using NodeNext and Bundler resolution.
 
 [Shared fixture provenance](../test-fixtures/README.md) · [Local test commands](../AGENTS.md#verification) · [GitHub Actions workflow](../.github/workflows/test.yml)
 

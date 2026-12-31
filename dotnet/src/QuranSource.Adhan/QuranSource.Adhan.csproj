@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../../rust/engine/astronomy/LICENSE" Pack="true" PackagePath="licenses/AstronomyEngine-LICENSE" />
     <None Include="$(NativeOutputDir)/$(NativeFile)"
           Link="$(NativeFile)" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" Pack="true"

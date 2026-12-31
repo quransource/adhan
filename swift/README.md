@@ -45,3 +45,9 @@ Use `solarMarkers` and `prayerObservances` for [solar reference times and volunt
 Run `swift test` from the repository root to verify the package.
 
 [Back to QuranSource Adhan](../README.md)
+
+## Astronomy and calculation settings
+
+Use `QuranSourceAdhan` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
+
+See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

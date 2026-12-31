@@ -20,6 +20,11 @@ public struct PrayerAdjustments: Sendable {
 
 public enum HighLatitudeRule: Int32, Sendable {
     case middleOfTheNight, seventhOfTheNight, twilightAngle
+
+    /// Recommends one seventh of the night beyond 48 degrees latitude.
+    public static func recommended(latitude: Double) -> Self {
+        abs(latitude) > 48 ? .seventhOfTheNight : .middleOfTheNight
+    }
 }
 
 public enum PolarCircleResolution: Int32, Sendable {
@@ -49,6 +54,16 @@ public struct PrayerCalculationParameters: Sendable {
     public var rounding: PrayerRounding = .nearest
     public var shafaq: Shafaq = .general
 
+    /// Returns the fractions of the night used to limit Fajr and Isha.
+    public func nightPortions() -> (fajr: Double, isha: Double) {
+        switch highLatitudeRule {
+        case .middleOfTheNight: (0.5, 0.5)
+        case .seventhOfTheNight: (1.0 / 7, 1.0 / 7)
+        case .twilightAngle: (fajrAngle / 60, ishaAngle / 60)
+        }
+    }
+
+    /// Creates custom settings with dawn and dusk angles in degrees.
     public init(fajrAngle: Double, ishaAngle: Double, ishaInterval: Int = 0, maghribAngle: Double? = nil) {
         self.fajrAngle = fajrAngle
         self.ishaAngle = ishaAngle

@@ -5,7 +5,7 @@ target_compile_options(quransource_adhan_objc PRIVATE -fobjc-arc)
 target_include_directories(quransource_adhan_objc PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(quransource_adhan_objc PUBLIC QuranSourceAdhan::c "${QSA_FOUNDATION}")
 install(TARGETS quransource_adhan_objc ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-install(FILES include/QSAAdhan.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES include/QSAAdhan.h include/QSAAstronomy.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 
 if(BUILD_TESTING)
     add_executable(qsa_objc_test tests/test_adhan.m)

@@ -41,6 +41,16 @@ struct PrayerCalendar {
         return requested
     }
 
+    func observingWindow(_ date: String) throws -> DateInterval {
+        var noon = try civilDate(date)
+        noon.hour = 12
+        guard let instant = calendar.date(from: noon),
+              let interval = calendar.dateInterval(of: .day, for: instant) else {
+            throw PrayerTimeError.invalidDate
+        }
+        return interval
+    }
+
     func isoDate(containing instant: Date) throws -> String {
         guard instant.timeIntervalSinceReferenceDate.isFinite else {
             throw PrayerTimeError.invalidDate

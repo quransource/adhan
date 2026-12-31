@@ -36,3 +36,9 @@ Set `qsa_location.madhab` explicitly to `QSA_HANAFI` or `QSA_SHAFI`.
 All instant fields are signed Unix milliseconds in UTC. Pass IANA zone names and Gregorian ISO dates as NUL-terminated UTF-8 strings. The caller owns all output storage. Calendar calls support a size query before allocating an output buffer. The header documents status values and pointer contracts.
 
 Use the native library for your executable's platform and architecture. On Windows, place the DLL beside the executable or make it available on the loader path.
+
+## Astronomy and calculation settings
+
+Use `quransource_adhan.h` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
+
+See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

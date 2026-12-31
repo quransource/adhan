@@ -24,3 +24,9 @@ Use `qibla_direction` for the true-north bearing and `sunnah_times(&today, &foll
 Use `prayer_calendar(latitude, longitude, start_date, end_date, zone, method, madhab)` for an inclusive range of local dates. Use `prayer_calendar_with_parameters` for editable settings.
 
 Use `solar_markers` for unadjusted sunrise, solar noon, and sunset. Use `prayer_observances` or `prayer_observances_with_parameters` for Ishraq, Duha, evening Awwabin, Tahajjud, and Witr. Pass `PrayerObservanceOptions::default()` for the standard morning buffers.
+
+## Astronomy and calculation settings
+
+Use `quransource_adhan::astronomy` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
+
+See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

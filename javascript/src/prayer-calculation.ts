@@ -102,6 +102,7 @@ export function calculateTimetable(day: number, coordinates: Coordinates, parame
   };
 }
 
+/** Initial bearing to the Kaaba clockwise from true north, in degrees. */
 export function Qibla(coordinates: Coordinates): number {
   validateCoordinates(coordinates.latitude, coordinates.longitude);
   return bearing(coordinates.latitude, coordinates.longitude);
@@ -125,19 +126,23 @@ export class PrayerTimes {
       calculateTimetable(day, coordinates, calculationParameters));
   }
 
+  /** Returns a named prayer or sunrise instant, or null for Prayer.None. */
   timeForPrayer(prayer: PrayerValue): Date | null {
     return prayer === Prayer.None ? null : this[prayer];
   }
 
+  /** Returns the last named event at or before the instant, including sunrise. */
   currentPrayer(date = new Date()): PrayerValue {
     return [...names].reverse().find(name => this[name] <= date) ?? Prayer.None;
   }
 
+  /** Returns the first named event strictly after the instant, including sunrise. */
   nextPrayer(date = new Date()): PrayerValue {
     return names.find(name => this[name] > date) ?? Prayer.None;
   }
 }
 
+/** Divides the interval from Maghrib to the following Fajr for a low-level timetable. */
 export class SunnahTimes {
   readonly middleOfTheNight: Date;
   readonly lastThirdOfTheNight: Date;

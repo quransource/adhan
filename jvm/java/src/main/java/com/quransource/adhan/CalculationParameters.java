@@ -2,7 +2,26 @@ package com.quransource.adhan;
 
 /** Editable twilight angles, offsets, Asr convention, and high-latitude rules. */
 public final class CalculationParameters {
-    public enum HighLatitudeRule { MIDDLE_OF_THE_NIGHT, SEVENTH_OF_THE_NIGHT, TWILIGHT_ANGLE }
+    public enum HighLatitudeRule {
+        MIDDLE_OF_THE_NIGHT, SEVENTH_OF_THE_NIGHT, TWILIGHT_ANGLE;
+
+        /** Recommends one seventh of the night beyond 48 degrees latitude. */
+        public static HighLatitudeRule recommended(double latitude) {
+            return Math.abs(latitude) > 48 ? SEVENTH_OF_THE_NIGHT : MIDDLE_OF_THE_NIGHT;
+        }
+    }
+
+    /** Fractions of the night used to limit Fajr and Isha. */
+    public record NightPortions(double fajr, double isha) {}
+
+    /** Returns the fractions selected by the current high-latitude rule. */
+    public NightPortions nightPortions() {
+        return switch (highLatitudeRule) {
+            case MIDDLE_OF_THE_NIGHT -> new NightPortions(0.5, 0.5);
+            case SEVENTH_OF_THE_NIGHT -> new NightPortions(1.0 / 7, 1.0 / 7);
+            case TWILIGHT_ANGLE -> new NightPortions(fajrAngle / 60, ishaAngle / 60);
+        };
+    }
     public enum PolarCircleResolution { UNRESOLVED, AQRAB_BALAD, AQRAB_YAUM }
     public enum Rounding { NEAREST, UP, NONE }
     public enum Shafaq { GENERAL, AHMER, ABYAD }

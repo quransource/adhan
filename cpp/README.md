@@ -17,3 +17,9 @@ int main() {
 The calculator defaults to Hanafi. Pass `madhab::shafi` to select Shafi.
 
 The calculator supports date- and instant-based timetables, inclusive calendar ranges, solar markers, voluntary prayer windows, and Qibla bearing. Pass existing timetables to `current_prayer`, `next_prayer`, and `sunnah_times`. Failures throw `calculation_error`. Absent events and windows use `std::optional`.
+
+## Astronomy and calculation settings
+
+Use `quransource_astronomy.hpp` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
+
+See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

@@ -13,6 +13,7 @@ pub enum HighLatitudeRule {
 }
 
 impl HighLatitudeRule {
+    /// Recommends one seventh of the night beyond 48 degrees latitude.
     pub fn recommended(latitude: f64) -> Self {
         if latitude.abs() > 48.0 {
             Self::SeventhOfTheNight
@@ -84,6 +85,16 @@ impl CalculationParameters {
         }
     }
 
+    /// Returns the fractions of the night used to limit Fajr and Isha.
+    pub fn night_portions(&self) -> (f64, f64) {
+        match self.high_latitude_rule {
+            HighLatitudeRule::MiddleOfTheNight => (0.5, 0.5),
+            HighLatitudeRule::SeventhOfTheNight => (1.0 / 7.0, 1.0 / 7.0),
+            HighLatitudeRule::TwilightAngle => (self.fajr_angle / 60.0, self.isha_angle / 60.0),
+        }
+    }
+
+    /// Creates editable settings using the named preset.
     pub fn for_method(method: Method) -> Self {
         let (fajr, isha) = match method {
             Method::MuslimWorldLeague | Method::Turkey => (18.0, 17.0),

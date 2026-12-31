@@ -26,8 +26,9 @@ final class PrayerCalculation {
         SolarDay sun = daylight.solar();
         double night = daylight.night();
         boolean seasonal = parameters.method == Adhan.Method.MOONSIGHTING_COMMITTEE;
-        double dawnLimit = night * portion(parameters.highLatitudeRule, parameters.fajrAngle);
-        double duskLimit = night * portion(parameters.highLatitudeRule, parameters.ishaAngle);
+        var portions = parameters.nightPortions();
+        double dawnLimit = night * portions.fajr();
+        double duskLimit = night * portions.isha();
         if (seasonal) {
             var solstice = LocalDate.of(date.getYear(), latitude >= 0 ? 12 : 6, 21);
             if (solstice.isAfter(date)) solstice = solstice.minusYears(1);
@@ -87,14 +88,6 @@ final class PrayerCalculation {
 
     private static boolean validAngle(double angle) {
         return angle >= 0 && angle <= 90;
-    }
-
-    private static double portion(CalculationParameters.HighLatitudeRule rule, double angle) {
-        return switch (rule) {
-            case MIDDLE_OF_THE_NIGHT -> 0.5;
-            case SEVENTH_OF_THE_NIGHT -> 1.0 / 7;
-            case TWILIGHT_ANGLE -> angle / 60;
-        };
     }
 
     private static double seasonalMinutes(int elapsed, double latitude, double[] coefficients) {

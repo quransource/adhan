@@ -7,6 +7,17 @@ import java.util.Optional;
 /** A complete daily timetable expressed as absolute instants. */
 public record DailyPrayerTimes(
         Instant fajr, Instant sunrise, Instant dhuhr, Instant asr, Instant maghrib, Instant isha) {
+    /** Returns the absolute instant for one of the five daily prayers. */
+    public Instant timeForPrayer(PrayerName prayer) {
+        return switch (prayer) {
+            case FAJR -> fajr;
+            case DHUHR -> dhuhr;
+            case ASR -> asr;
+            case MAGHRIB -> maghrib;
+            case ISHA -> isha;
+        };
+    }
+
     /** The most recent prayer in this timetable, including an exact match. */
     public Optional<PrayerEvent> currentPrayer(Instant at) {
         return events().stream().filter(event -> !event.time().isAfter(at)).reduce((first, last) -> last);

@@ -15,6 +15,17 @@ public struct NightPrayerTimes: Equatable, Sendable {
 }
 
 extension DailyPrayerTimes {
+    /// Returns the absolute instant for one of the five daily prayers.
+    public func timeForPrayer(_ prayer: PrayerName) -> Date {
+        switch prayer {
+        case .fajr: fajr
+        case .dhuhr: dhuhr
+        case .asr: asr
+        case .maghrib: maghrib
+        case .isha: isha
+        }
+    }
+
     /// Returns the most recent prayer in this timetable, including an exact match.
     public func currentPrayer(at instant: Date = Date()) -> PrayerEvent? {
         events.last { $0.time <= instant }

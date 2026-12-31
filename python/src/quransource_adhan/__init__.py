@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ctypes import byref, c_double, c_size_t
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime, timedelta, timezone
 from enum import IntEnum
 
@@ -13,6 +13,7 @@ __all__ = [
     "Calculator", "CalculationError", "Status", "Method", "Madhab", "Prayer", "PrayerTimes",
     "DatedPrayerTimes", "SolarMarkers", "PrayerWindow", "PrayerObservances", "NightTimes",
     "PrayerEvent", "current_prayer", "next_prayer", "sunnah_times",
+    "CalculationParameters", "PrayerAdjustments", "HighLatitudeRule", "PolarCircleResolution", "Rounding", "Shafaq",
 ]
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -55,12 +56,100 @@ class Madhab(IntEnum):
     HANAFI = 1
 
 
+class HighLatitudeRule(IntEnum):
+    MIDDLE_OF_NIGHT = 0
+    SEVENTH_OF_NIGHT = 1
+    TWILIGHT_ANGLE = 2
+
+    @classmethod
+    def recommended(cls, latitude: float) -> HighLatitudeRule:
+        """Recommend a night fraction based on latitude in decimal degrees."""
+        result = _ffi.i32()
+        _check(_ffi.recommended_rule(latitude, byref(result)))
+        return cls(result.value)
+
+
+class PolarCircleResolution(IntEnum):
+    UNRESOLVED = 0
+    NEAREST_LATITUDE = 1
+    NEAREST_DATE = 2
+
+
+class Rounding(IntEnum):
+    NEAREST = 0
+    UP = 1
+    NONE = 2
+
+
+class Shafaq(IntEnum):
+    GENERAL = 0
+    AHMER = 1
+    ABYAD = 2
+
+
+@dataclass(slots=True)
+class PrayerAdjustments:
+    """Minutes added to each event before rounding."""
+
+    fajr: float = 0
+    sunrise: float = 0
+    dhuhr: float = 0
+    asr: float = 0
+    maghrib: float = 0
+    isha: float = 0
+
+    def _native(self) -> _ffi.Adjustments:
+        return _ffi.Adjustments(*(getattr(self, item.name) for item in fields(self)))
+
+
+@dataclass(slots=True)
+class CalculationParameters:
+    """Editable twilight angles in degrees, fixed interval in minutes, and prayer rules."""
+
+    fajr_angle: float
+    isha_angle: float
+    maghrib_angle: float = 0
+    isha_interval: float = 0
+    madhab: Madhab = Madhab.HANAFI
+    high_latitude_rule: HighLatitudeRule = HighLatitudeRule.MIDDLE_OF_NIGHT
+    polar_circle_resolution: PolarCircleResolution = PolarCircleResolution.UNRESOLVED
+    rounding: Rounding = Rounding.NEAREST
+    shafaq: Shafaq = Shafaq.GENERAL
+    adjustments: PrayerAdjustments = field(default_factory=PrayerAdjustments)
+    method_adjustments: PrayerAdjustments = field(default_factory=PrayerAdjustments)
+    method: Method | None = None
+
+    @classmethod
+    def for_method(cls, method: Method, madhab: Madhab = Madhab.HANAFI) -> CalculationParameters:
+        """Create an independent editable copy of a named preset."""
+        value = _ffi.Parameters()
+        _check(_ffi.parameters_for_method(method, madhab, byref(value)))
+        offsets = PrayerAdjustments(*(getattr(value.method_adjustments, item.name) for item in fields(PrayerAdjustments)))
+        return cls(value.fajr_angle, value.isha_angle, value.maghrib_angle, value.isha_interval,
+                   madhab=madhab, rounding=Rounding(value.rounding), method_adjustments=offsets, method=method)
+
+    def night_portions(self) -> tuple[float, float]:
+        """Return the Fajr and Isha fractions of the night, in order."""
+        result = _ffi.NightPortions()
+        _check(_ffi.night_portions(byref(self._native()), byref(result)))
+        return result.fajr, result.isha
+
+    def _native(self) -> _ffi.Parameters:
+        return _ffi.Parameters(
+            self.fajr_angle, self.isha_angle, self.maghrib_angle, self.isha_interval,
+            self.adjustments._native(), self.method_adjustments._native(),
+            -1 if self.method is None else self.method, self.madhab, self.high_latitude_rule,
+            self.polar_circle_resolution, self.rounding, self.shafaq,
+        )
+
+
 class Prayer(IntEnum):
     FAJR = 0
     DHUHR = 1
     ASR = 2
     MAGHRIB = 3
     ISHA = 4
+    SUNRISE = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +160,13 @@ class PrayerTimes:
     asr: datetime
     maghrib: datetime
     isha: datetime
+
+
+    def time_for_prayer(self, prayer: Prayer) -> datetime:
+        """Return a named daily prayer or sunrise as an aware UTC datetime."""
+        result = _ffi.i64()
+        _check(_ffi.time_for_prayer(byref(_raw(self)), prayer, byref(result)))
+        return _instant(result.value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,11 +271,14 @@ def _window(value: _ffi.Window) -> PrayerWindow | None:
 
 @dataclass(frozen=True, slots=True)
 class Calculator:
+    """Calculate schedules at a location using a preset or editable parameters."""
+
     latitude: float
     longitude: float
     time_zone: str
     method: Method = Method.MUSLIM_WORLD_LEAGUE
     madhab: Madhab = Madhab.HANAFI
+    parameters: CalculationParameters | None = field(default=None, kw_only=True)
 
     def _location(self) -> _ffi.Location:
         return _ffi.Location(self.latitude, self.longitude, _text(self.time_zone),
@@ -188,22 +287,36 @@ class Calculator:
     def prayer_times(self, day: date | str) -> PrayerTimes:
         """Calculate the timetable for the location's local date."""
         result = _ffi.Table()
-        _check(_ffi.prayer_times(self._location(), _text(day), byref(result)))
+        location, key = self._location(), _text(day)
+        if self.parameters is None:
+            _check(_ffi.prayer_times(location, key, byref(result)))
+        else:
+            _check(_ffi.times_with_parameters(location, key, byref(self.parameters._native()), byref(result)))
         return _table(result)
 
     def prayer_times_at(self, instant: datetime) -> DatedPrayerTimes:
         """Calculate the location's timetable for a timezone-aware instant."""
         result = _ffi.Dated()
-        _check(_ffi.prayer_times_at(self._location(), _milliseconds(instant), byref(result)))
+        location, at = self._location(), _milliseconds(instant)
+        if self.parameters is None:
+            _check(_ffi.prayer_times_at(location, at, byref(result)))
+        else:
+            _check(_ffi.times_at_with_parameters(location, at, byref(self.parameters._native()), byref(result)))
         return _dated(result)
 
     def prayer_calendar(self, first: date | str, last: date | str) -> list[DatedPrayerTimes]:
         """Calculate each local date in the inclusive range."""
         location, start, end = self._location(), _text(first), _text(last)
         count = c_size_t()
-        _check(_ffi.prayer_calendar(location, start, end, None, 0, byref(count)))
+        if self.parameters is None:
+            calculate = _ffi.prayer_calendar
+            arguments = (location, start, end)
+        else:
+            calculate = _ffi.calendar_with_parameters
+            arguments = (location, start, end, byref(self.parameters._native()))
+        _check(calculate(*arguments, None, 0, byref(count)))
         results = (_ffi.Dated * count.value)()
-        _check(_ffi.prayer_calendar(location, start, end, results, len(results), byref(count)))
+        _check(calculate(*arguments, results, len(results), byref(count)))
         return [_dated(value) for value in results]
 
     def solar_markers(self, day: date | str) -> SolarMarkers:
@@ -216,8 +329,13 @@ class Calculator:
                            minutes_before_solar_noon: int = 10) -> PrayerObservances:
         """Calculate voluntary prayer windows for the day and following night."""
         result = _ffi.Observances()
-        _check(_ffi.prayer_observances(self._location(), _text(day), _minutes(minutes_after_sunrise),
-                                      _minutes(minutes_before_solar_noon), byref(result)))
+        location, key = self._location(), _text(day)
+        after, before = _minutes(minutes_after_sunrise), _minutes(minutes_before_solar_noon)
+        if self.parameters is None:
+            _check(_ffi.prayer_observances(location, key, after, before, byref(result)))
+        else:
+            _check(_ffi.observances_with_parameters(location, key, byref(self.parameters._native()),
+                                                    after, before, byref(result)))
         return PrayerObservances(
             _solar(result.solar), _window(result.duha), _window(result.awwabin_after_maghrib),
             _window(result.tahajjud), _window(result.preferred_tahajjud), _instant(result.middle_of_the_night),
@@ -241,14 +359,17 @@ def _lookup(times: PrayerTimes, instant: datetime, direction: int) -> PrayerEven
 
 
 def current_prayer(times: PrayerTimes, instant: datetime) -> PrayerEvent | None:
+    """Return the most recent prayer at or before the instant, excluding sunrise."""
     return _lookup(times, instant, 0)
 
 
 def next_prayer(times: PrayerTimes, instant: datetime) -> PrayerEvent | None:
+    """Return the first prayer strictly after the instant, excluding sunrise."""
     return _lookup(times, instant, 1)
 
 
 def sunnah_times(today: PrayerTimes, following: PrayerTimes) -> NightTimes:
+    """Divide the night from today’s Maghrib to the following Fajr."""
     result = _ffi.Night()
     _check(_ffi.sunnah_times(byref(_raw(today)), byref(_raw(following)), byref(result)))
     return NightTimes(_instant(result.middle_of_the_night), _instant(result.last_third_of_the_night))

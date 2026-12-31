@@ -82,3 +82,68 @@ qibla_direction = bind("qibla_direction", i32, c.c_double, c.c_double, pointer(c
 sunnah_times = bind("sunnah_times", i32, pointer(Table), pointer(Table), pointer(Night))
 prayer_lookup = bind("prayer_lookup", i32, pointer(Table), i64, i32, pointer(Event))
 prayer_calendar = bind("prayer_calendar", i32, Location, text, text, pointer(Dated), usize, pointer(usize))
+
+
+class Observer(c.Structure):
+    _fields_ = [("latitude", c.c_double), ("longitude", c.c_double), ("elevation_meters", c.c_double)]
+
+
+class SkyEvent(c.Structure):
+    _fields_ = [("time", i64), ("available", u32)]
+
+
+class SunTimes(c.Structure):
+    _fields_ = [(name, SkyEvent) for name in (
+        "astronomical_dawn", "nautical_dawn", "civil_dawn", "sunrise", "solar_noon",
+        "sunset", "civil_dusk", "nautical_dusk", "astronomical_dusk")]
+
+
+class MoonTimes(c.Structure):
+    _fields_ = [("moonrise", SkyEvent), ("moonset", SkyEvent)]
+
+
+class SkyPosition(c.Structure):
+    _fields_ = [("altitude_degrees", c.c_double), ("azimuth_degrees", c.c_double)]
+
+
+class MoonPhase(c.Structure):
+    _fields_ = [("angle_degrees", c.c_double), ("illuminated_fraction", c.c_double)]
+
+
+class MoonQuarter(c.Structure):
+    _fields_ = [("time", i64), ("phase", i32)]
+
+
+sun_times = bind("sun_times", i32, Observer, text, text, pointer(SunTimes))
+moon_times = bind("moon_times", i32, Observer, text, text, pointer(MoonTimes))
+sky_position = bind("sky_position", i32, i32, i64, Observer, pointer(SkyPosition))
+moon_phase = bind("moon_phase", i32, i64, pointer(MoonPhase))
+next_moon_quarter = bind("next_moon_quarter", i32, i64, pointer(MoonQuarter))
+
+
+class Adjustments(c.Structure):
+    _fields_ = [(name, c.c_double) for name, _ in Table._fields_]
+
+
+class Parameters(c.Structure):
+    _fields_ = [(name, c.c_double) for name in ("fajr_angle", "isha_angle", "maghrib_angle", "isha_interval")] + [
+        ("adjustments", Adjustments), ("method_adjustments", Adjustments),
+    ] + [(name, i32) for name in ("method", "madhab", "high_latitude", "polar", "rounding", "shafaq")]
+
+
+parameters_for_method = bind("parameters_for_method", i32, i32, i32, pointer(Parameters))
+times_with_parameters = bind("prayer_times_with_parameters", i32, Location, text, pointer(Parameters), pointer(Table))
+times_at_with_parameters = bind("prayer_times_at_with_parameters", i32, Location, i64, pointer(Parameters), pointer(Dated))
+calendar_with_parameters = bind("prayer_calendar_with_parameters", i32, Location, text, text, pointer(Parameters),
+                                pointer(Dated), usize, pointer(usize))
+observances_with_parameters = bind("prayer_observances_with_parameters", i32, Location, text, pointer(Parameters),
+                                   u32, u32, pointer(Observances))
+
+
+class NightPortions(c.Structure):
+    _fields_ = [("fajr", c.c_double), ("isha", c.c_double)]
+
+
+time_for_prayer = bind("time_for_prayer", i32, pointer(Table), i32, pointer(i64))
+recommended_rule = bind("recommended_high_latitude_rule", i32, c.c_double, pointer(i32))
+night_portions = bind("night_portions", i32, pointer(Parameters), pointer(NightPortions))

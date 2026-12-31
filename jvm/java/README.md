@@ -26,3 +26,9 @@ Use `Adhan.qiblaDirection` for the true-north bearing and `Adhan.sunnahTimes(tod
 Use `Adhan.prayerCalendar(latitude, longitude, startDate, endDate, zone, method, madhab)` for an inclusive range of local dates. The returned list contains one `DatedPrayerTimes` per day.
 
 Use `Adhan.solarMarkers` and `Adhan.prayerObservances` for [solar reference times and voluntary prayer windows](../../docs/voluntary-prayers.md).
+
+## Astronomy and calculation settings
+
+Use `com.quransource.adhan.Sky` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../../docs/api.md#astronomy)
+
+See the [calculation settings reference](../../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

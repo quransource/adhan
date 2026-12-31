@@ -55,12 +55,18 @@ Editable settings expose twilight angles, minute offsets, a fixed Isha interval,
 | Swift | `PrayerCalculationMethod.karachi.parameters()` | Use the `parameters:` overload |
 | Java | `Adhan.Method.KARACHI.parameters(Adhan.Madhab.SHAFI)` | `Adhan.prayerTimesWithParameters(...)` or the instant overload |
 | Kotlin/JVM | `PrayerCalculationMethod.KARACHI.parameters(PrayerMadhab.SHAFI)` | Use the `parameters` overload |
-| Rust | `Method::Karachi.parameters(Madhab::Shafi)` | `prayer_times_with_parameters(...)` or `prayer_times_at_with_parameters(...)` |
+| Rust | `Method::Karachi.parameters(Madhab::Shafi)` or `CalculationParameters::new(18.0, 17.0)` | `prayer_times_with_parameters` and the corresponding instant, calendar, and observances helpers |
+| Python | `CalculationParameters.for_method(Method.KARACHI)` or `CalculationParameters(18, 17)` | `Calculator(..., parameters=settings)` |
+| .NET | `CalculationParameters.ForMethod(Method.Karachi)` or `new CalculationParameters(18, 17)` | Pass the settings to the `Calculator` constructor |
+| C | `qsa_parameters_for_method`, with `QSA_CUSTOM` for a blank preset | Use the `qsa_*_with_parameters` functions |
+| C++ | `parameters_for_method(method::karachi)` or `custom_parameters(18, 17)` | Pass the settings to the `calculator` constructor |
+| Objective-C | `qsa_parameters_for_method`, with `QSA_CUSTOM` for a blank preset | Use `initWithLatitude:longitude:timeZone:parameters:` |
 
-The Python, .NET, and C-family bindings expose the named presets, both Asr conventions, and configurable Duha buffers.
+Preset and caller adjustments are separate and add together in minutes. If set, `ishaInterval` measures minutes from Maghrib. High-latitude rules use half the night, one seventh, or the twilight angle divided by 60. Select nearest latitude or nearest date for polar fallback. The rule recommendation uses one seventh of the night beyond 48° in either hemisphere. The night-portions helper returns the configured fractions in Fajr, Isha order. Select nearest minute, round up, or retain seconds for rounding. General, red, or white twilight applies to the Moonsighting Committee preset.
 
 ## Prayer tools
 
+- **Time for prayer** looks up a named event in a calculated timetable. Sunrise is also available as the timetable’s sunrise field.
 - **Current prayer** returns the latest of the five prayers at or before the given instant. Before Fajr it returns no result.
 - **Next prayer** returns the first of the five prayers strictly after the instant. From Isha onward it returns no result for that timetable. Consult the following timetable for a countdown that continues after Isha.
 - **Sunnah night times** divide the interval from Maghrib to the following local day’s Fajr. The last third begins two thirds of the way through that interval. The JavaScript helper calculates both timetables from its settings. Other platforms accept consecutive timetables.
@@ -89,7 +95,7 @@ JavaScript reports a calculation failure when iteration reaches that date. The o
 
 The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening Awwabin, Tahajjud, and Witr. Use its solar marker API for sunrise, solar transit, and sunset without prayer-method offsets.
 
-## Errors and astronomy
+## Errors
 
 | Platform | Invalid input or unavailable calculation |
 | --- | --- |
@@ -103,4 +109,29 @@ The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening 
 | C++ | `calculation_error` with a `qsa_status` |
 | Objective-C | `NSError` in the `QSAAdhanErrorDomain` domain |
 
-The [JavaScript astronomy API](../javascript/README.md#astronomy) exposes Sun and Moon positions, rise and set times, solar transit, twilight, lunar phase, and illumination. Rise, set, and twilight results use `null` when an event is absent from the local calendar date. An absent sky event is a normal result.
+## Astronomy
+
+All packages expose these five operations. The observer uses latitude and longitude in decimal degrees and elevation in meters above sea level. Daily searches use the observer's IANA time zone and include events from local start of day up to the following start of day, including DST-shortened or DST-extended dates. An event outside the date or absent at polar latitudes is returned as a missing value. Solar transit can still be present when sunrise and sunset are absent.
+
+| Operation | Inputs | Result |
+| --- | --- | --- |
+| Sun times | Observer, civil date, IANA time zone | Sunrise, transit, sunset, and the dawn and dusk crossings at −6°, −12°, and −18° |
+| Moon times | Observer, civil date, IANA time zone | First lunar rise and set within the date |
+| Sky position | Sun or Moon, absolute instant, observer | Refraction-corrected altitude and azimuth clockwise from true north, in degrees |
+| Moon phase | Absolute instant | Geocentric phase angle in degrees and illuminated fraction from zero to one |
+| Next Moon quarter | Absolute instant to start the search from | New moon, first quarter, full moon, or last quarter, with its absolute instant |
+
+| Package | Entry point | Operation names in table order |
+| --- | --- | --- |
+| JavaScript and TypeScript | `@quransource/adhan/astronomy` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
+| Swift | `import QuranSourceAdhan` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
+| Java | `com.quransource.adhan.Sky` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
+| Kotlin/JVM | `com.quransource.adhan.kotlin` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
+| Rust | `quransource_adhan::astronomy` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |
+| Python | `quransource_adhan.astronomy` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |
+| .NET | `QuranSource.Adhan.Sky` | `SunTimes`, `MoonTimes`, `SkyPosition`, `MoonPhase`, `NextMoonQuarter` |
+| C | `quransource_adhan.h` | `qsa_sun_times`, `qsa_moon_times`, `qsa_sky_position`, `qsa_moon_phase`, `qsa_next_moon_quarter` |
+| C++ | `quransource_astronomy.hpp` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |
+| Objective-C | `QSAAstronomy.h`, class `QSAAstronomy` | `sunTimesForDate:timeZone:observer:error:`, `moonTimesForDate:timeZone:observer:error:`, `skyPositionForBody:at:observer:error:`, `moonPhaseAt:error:`, `nextMoonQuarterAfter:error:` |
+
+The shared operations use Astronomy Engine 2.1.19 across languages. JavaScript also exposes its underlying `astronomyEngine` namespace and the legacy `PrayerTimes`, `Qibla`, and `SunnahTimes` exports. These retain their JavaScript-specific signatures. For example, the legacy timetable's lookup includes sunrise as a named event, while the cross-platform current and next prayer helpers use the five obligatory prayers. [Astronomy Engine release](https://github.com/cosinekitty/astronomy/releases/tag/v2.1.19)

@@ -169,11 +169,11 @@ See the [API reference](docs/api.md) for inputs, outputs, date handling, and pla
 | --- | --- |
 | Daily prayer times, Qibla bearing, current and next prayer, and Sunnah night times | All packages |
 | Named methods | 12 presets across all packages |
-| Editable calculation parameters | JavaScript, Swift, Java, Kotlin/JVM, and Rust |
+| Editable calculation parameters | All packages |
 | Calculate the prayer location's timetable from an absolute instant | All packages |
 | Sunrise, solar noon, sunset, Ishraq, Duha, evening Awwabin, Tahajjud, and Witr windows | [Voluntary prayer guide](docs/voluntary-prayers.md) for all packages |
 | Prayer calendars over an inclusive date range | All packages |
-| Sunrise, sunset, solar transit, three kinds of twilight, Moon rise and set, phases, illumination, and sky positions | [JavaScript astronomy API](javascript/README.md#astronomy) |
+| Sunrise, sunset, solar transit, three kinds of twilight, Moon rise and set, phases, illumination, and sky positions | [Astronomy APIs by package](docs/api.md#astronomy) |
 
 ## JavaScript example
 
@@ -207,7 +207,7 @@ console.log(clock.format(times.fajr)); // 05:55
 - **Coordinates.** Latitude and longitude are decimal degrees. North and east are positive. Latitude must be between −90° and 90° and longitude between −180° and 180°.
 - **Calculation methods.** Choose a regional preset such as Karachi, Muslim World League, North America, or Umm al-Qura. See the package guide for names and custom calculation options.
 - **Asr.** Hanafi is the default when the convention can be omitted. It uses two object lengths beyond the noon shadow. Select Shafi for one object length beyond the noon shadow. Rust’s named prayer functions, C, and Objective-C take an explicit convention. [Asr options by language](docs/api.md#calculation-settings)
-- **High latitudes.** The default middle-of-the-night rule limits Fajr and Isha when twilight is unusually long. Without a complete timetable, the daily prayer API returns an error. JavaScript, Swift, Java, Kotlin/JVM, and Rust expose optional polar fallback in their editable settings.
+- **High latitudes.** The default middle-of-the-night rule limits Fajr and Isha when twilight is unusually long. Without a complete timetable, the daily prayer API returns an error. Every package exposes optional polar fallback in its editable settings.
 
 These are calculated prayer times. A mosque’s congregation schedule depends on its local timetable.
 

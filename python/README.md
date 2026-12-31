@@ -25,3 +25,9 @@ The calculator defaults to Hanafi. Pass `madhab=Madhab.SHAFI` to select Shafi.
 Timetable values are timezone-aware UTC `datetime` instances. Date inputs accept `date` values or `YYYY-MM-DD` strings. The calculator also provides inclusive calendar ranges, unadjusted solar times, and Qibla bearing. The `current_prayer`, `next_prayer`, and `sunnah_times` functions work with existing timetables. Calculation failures raise `CalculationError` with a typed `status`.
 
 Run tests after installing the wheel with `python -m unittest discover -s python/tests` from the repository root.
+
+## Astronomy and calculation settings
+
+Use `quransource_adhan.astronomy` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
+
+See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

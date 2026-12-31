@@ -22,6 +22,8 @@ Use [the architecture guide](docs/architecture.md) to locate build entry points 
 
 Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python and .NET bindings. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
 
+Keep the astronomy adapters aligned with the five operations in the [API reference](docs/api.md#astronomy). Keep vendored ephemeris sources and their MIT notices together. Verify changes against the shared reference case before updating an expected value.
+
 ## Public API and calculation changes
 
 - Keep date strings in `YYYY-MM-DD` format and interpret them in the prayer location's IANA time zone. APIs taking an instant must resolve the civil date in that same zone. Return absolute instants and leave formatting to callers.

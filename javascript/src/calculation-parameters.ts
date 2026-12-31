@@ -16,12 +16,14 @@ export const HighLatitudeRule = {
   },
 } as const;
 
+/** Coordinates in decimal degrees. North and east are positive. */
 export class Coordinates {
   constructor(public latitude: number, public longitude: number) {}
 }
 
 type Preset = keyof typeof presets;
 
+/** Editable angles in degrees, offsets in minutes, and prayer calculation rules. */
 export class CalculationParameters {
   madhab: Value<typeof Madhab> = Madhab.Hanafi;
   rounding: Value<typeof Rounding> = Rounding.Nearest;
@@ -37,6 +39,7 @@ export class CalculationParameters {
     public ishaInterval = 0, public maghribAngle = 0,
   ) {}
 
+  /** Fractions of the night used to limit Fajr and Isha. */
   nightPortions(): { fajr: number; isha: number } {
     switch (this.highLatitudeRule) {
       case HighLatitudeRule.MiddleOfTheNight: return { fajr: 0.5, isha: 0.5 };
@@ -72,6 +75,7 @@ function parametersFor(method: Preset): CalculationParameters {
   return parameters;
 }
 
+/** Factories that return independent editable copies of named calculation presets. */
 export const CalculationMethod = {
   MuslimWorldLeague: () => parametersFor("MuslimWorldLeague"),
   Egyptian: () => parametersFor("Egyptian"),

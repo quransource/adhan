@@ -24,6 +24,17 @@ pub struct NightPrayerTimes {
 }
 
 impl DailyPrayerTimes {
+    /// Returns the absolute instant for one of the five daily prayers.
+    pub fn time_for_prayer(&self, prayer: PrayerName) -> DateTime<Utc> {
+        match prayer {
+            PrayerName::Fajr => self.fajr,
+            PrayerName::Dhuhr => self.dhuhr,
+            PrayerName::Asr => self.asr,
+            PrayerName::Maghrib => self.maghrib,
+            PrayerName::Isha => self.isha,
+        }
+    }
+
     /// The most recent prayer in this timetable, including an exact match.
     pub fn current_prayer(&self, at: DateTime<Utc>) -> Option<PrayerEvent> {
         self.events()

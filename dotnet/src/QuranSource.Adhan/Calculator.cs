@@ -10,7 +10,7 @@ public enum Method
     NorthAmerica, Kuwait, Qatar, Singapore, Tehran, Turkey
 }
 public enum Madhab { Shafi, Hanafi }
-public enum Prayer { Fajr, Dhuhr, Asr, Maghrib, Isha }
+public enum Prayer { Fajr, Dhuhr, Asr, Maghrib, Isha, Sunrise }
 public enum Status
 {
     Ok, InvalidArgument, InvalidCoordinates, InvalidDate, InvalidTimeZone,
@@ -29,7 +29,20 @@ public sealed class CalculationException : Exception
 }
 
 public readonly record struct PrayerTimes(DateTimeOffset Fajr, DateTimeOffset Sunrise, DateTimeOffset Dhuhr,
-    DateTimeOffset Asr, DateTimeOffset Maghrib, DateTimeOffset Isha);
+    DateTimeOffset Asr, DateTimeOffset Maghrib, DateTimeOffset Isha)
+{
+    /// <summary>Returns a named prayer or sunrise as an absolute instant.</summary>
+    public DateTimeOffset TimeForPrayer(Prayer prayer) => prayer switch
+    {
+        Prayer.Fajr => Fajr,
+        Prayer.Dhuhr => Dhuhr,
+        Prayer.Asr => Asr,
+        Prayer.Maghrib => Maghrib,
+        Prayer.Isha => Isha,
+        Prayer.Sunrise => Sunrise,
+        _ => throw new ArgumentOutOfRangeException(nameof(prayer))
+    };
+}
 public readonly record struct DatedPrayerTimes(DateOnly Date, PrayerTimes Times);
 public readonly record struct SolarMarkers(DateTimeOffset Sunrise, DateTimeOffset SolarNoon, DateTimeOffset Sunset);
 public readonly record struct PrayerWindow(DateTimeOffset Start, DateTimeOffset End);
@@ -50,7 +63,9 @@ public sealed class Calculator
     private readonly string timeZone;
     private readonly Method method;
     private readonly Madhab madhab;
+    private readonly CalculationParameters? parameters;
 
+    /// <summary>Creates a calculator using a named preset. Hanafi is the default Asr convention.</summary>
     public Calculator(double latitude, double longitude, string timeZone,
         Method method = Method.MuslimWorldLeague, Madhab madhab = Madhab.Hanafi)
     {
@@ -64,52 +79,79 @@ public sealed class Calculator
         this.madhab = madhab;
     }
 
+    /// <summary>Creates a calculator with an independent copy of its editable settings.</summary>
+    public Calculator(double latitude, double longitude, string timeZone, CalculationParameters parameters)
+        : this(latitude, longitude, timeZone)
+    {
+        this.parameters = parameters;
+    }
+
+    /// <summary>Calculates the timetable for the location's local calendar date.</summary>
     public PrayerTimes PrayerTimes(DateOnly date) => AtLocation(location =>
     {
-        Check(Native.PrayerTimes(location, IsoDate(date), out var result));
+        var key = IsoDate(date);
+        Check(parameters is { } settings ? Native.PrayerTimesWithParameters(location, key, settings, out var result)
+            : Native.PrayerTimes(location, key, out result));
         return Convert(result);
     });
 
+    /// <summary>Resolves the instant to the location's civil date and calculates its timetable.</summary>
     public DatedPrayerTimes PrayerTimesAt(DateTimeOffset instant) => AtLocation(location =>
     {
-        Check(Native.PrayerTimesAt(location, instant.ToUnixTimeMilliseconds(), out var result));
+        var at = instant.ToUnixTimeMilliseconds();
+        Check(parameters is { } settings ? Native.PrayerTimesAtWithParameters(location, at, settings, out var result)
+            : Native.PrayerTimesAt(location, at, out result));
         return Convert(result);
     });
 
+    /// <summary>Calculates each local date in the inclusive range.</summary>
     public unsafe IReadOnlyList<DatedPrayerTimes> PrayerCalendar(DateOnly first, DateOnly last) => AtLocation(location =>
     {
         string start = IsoDate(first), end = IsoDate(last);
-        Check(Native.Calendar(location, start, end, null, 0, out var count));
+        Status Calculate(Native.Dated* entries, nuint capacity, out nuint required) =>
+            parameters is { } settings
+                ? Native.CalendarWithParameters(location, start, end, settings, entries, capacity, out required)
+                : Native.Calendar(location, start, end, entries, capacity, out required);
+        Check(Calculate(null, 0, out var count));
         var raw = new Native.Dated[checked((int)count)];
         fixed (Native.Dated* entries = raw)
-            Check(Native.Calendar(location, start, end, entries, count, out _));
+            Check(Calculate(entries, count, out _));
         return Array.AsReadOnly(Array.ConvertAll(raw, Convert));
     });
 
+    /// <summary>Returns sunrise, solar transit, and sunset without prayer offsets.</summary>
     public SolarMarkers SolarMarkers(DateOnly date) => AtLocation(location =>
     {
         Check(Native.SolarMarkers(location, IsoDate(date), out var result));
         return Convert(result);
     });
 
+    /// <summary>Returns voluntary prayer windows for the date and following night.</summary>
     public PrayerObservances PrayerObservances(DateOnly date, uint minutesAfterSunrise = 20,
         uint minutesBeforeSolarNoon = 10) => AtLocation(location =>
     {
-        Check(Native.PrayerObservances(location, IsoDate(date), minutesAfterSunrise, minutesBeforeSolarNoon, out var result));
+        var key = IsoDate(date);
+        Check(parameters is { } settings ? Native.PrayerObservancesWithParameters(location, key, settings,
+            minutesAfterSunrise, minutesBeforeSolarNoon, out var result)
+            : Native.PrayerObservances(location, key, minutesAfterSunrise, minutesBeforeSolarNoon, out result));
         return new PrayerObservances(Convert(result.Solar), Convert(result.Duha), Convert(result.AwwabinAfterMaghrib),
             Convert(result.Tahajjud), Convert(result.PreferredTahajjud), FromUnixTimeMilliseconds(result.MiddleOfTheNight),
             FromUnixTimeMilliseconds(result.LastThirdOfTheNight), FromUnixTimeMilliseconds(result.FollowingFajr));
     });
 
+    /// <summary>Returns the initial bearing clockwise from true north.</summary>
     public double QiblaDirection()
     {
         Check(Native.Qibla(latitude, longitude, out var result));
         return result;
     }
 
+    /// <summary>Returns the last prayer at or before the instant, excluding sunrise.</summary>
     public static PrayerEvent? CurrentPrayer(PrayerTimes times, DateTimeOffset at) => Lookup(times, at, 0);
+    /// <summary>Returns the first prayer strictly after the instant, excluding sunrise.</summary>
     public static PrayerEvent? NextPrayer(PrayerTimes times, DateTimeOffset at) => Lookup(times, at, 1);
 
+    /// <summary>Divides the night from Maghrib to the following Fajr.</summary>
     public static NightTimes SunnahTimes(PrayerTimes today, PrayerTimes following)
     {
         Check(Native.SunnahTimes(Convert(today), Convert(following), out var result));

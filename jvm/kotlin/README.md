@@ -30,3 +30,9 @@ Choose one of the 12 presets in `PrayerCalculationMethod`. Call `method.paramete
 Use `prayerCalendar(latitude, longitude, startDate, endDate, timeZone, method)` for an inclusive range of local dates. Supply `madhab` or editable parameters as needed.
 
 Use `solarMarkers` and `prayerObservances` for [solar reference times and voluntary prayer windows](../../docs/voluntary-prayers.md).
+
+## Astronomy and calculation settings
+
+Use `com.quransource.adhan.kotlin` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../../docs/api.md#astronomy)
+
+See the [calculation settings reference](../../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.

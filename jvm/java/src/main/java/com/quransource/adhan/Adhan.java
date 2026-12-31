@@ -232,21 +232,21 @@ public final class Adhan {
         return day;
     }
 
-    private static void validateCoordinates(double latitude, double longitude) {
+    static void validateCoordinates(double latitude, double longitude) {
         if (!Double.isFinite(latitude) || Math.abs(latitude) > 90 ||
                 !Double.isFinite(longitude) || Math.abs(longitude) > 180) {
             throw new IllegalArgumentException("Latitude or longitude is out of range.");
         }
     }
 
-    private static ZoneId parseTimeZone(String timeZone) {
+    static ZoneId parseTimeZone(String timeZone) {
         if (timeZone == null || !ZoneId.getAvailableZoneIds().contains(timeZone)) {
             throw new IllegalArgumentException("Use an IANA time zone identifier.");
         }
         return ZoneId.of(timeZone);
     }
 
-    private static LocalDate parseCalendarDate(String date) {
+    static LocalDate parseCalendarDate(String date) {
         if (date == null || !ISO_DATE.matcher(date).matches()) {
             throw new IllegalArgumentException("Use a calendar date in YYYY-MM-DD format.");
         }

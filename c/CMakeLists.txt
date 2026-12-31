@@ -11,11 +11,14 @@ option(QSA_BUILD_OBJC "Build the Apple Objective-C wrapper" ${APPLE})
 # The solar kernel is also shipped as C source in the Rust crate and compiled by SwiftPM.
 set(QSA_SOLAR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/engine")
 add_library(qsa_native SHARED
+    src/astronomy.c
     src/civil.c
     src/prayer.c
     src/schedule.c
     src/time_zone/zone.c
     "${QSA_SOLAR_DIR}/solar.c"
+    "${QSA_SOLAR_DIR}/sky.c"
+    "${QSA_SOLAR_DIR}/astronomy/astronomy.c"
 )
 add_library(QuranSourceAdhan::c ALIAS qsa_native)
 target_include_directories(qsa_native
@@ -31,8 +34,10 @@ set_target_properties(qsa_native PROPERTIES
     OUTPUT_NAME quransource_adhan_native
 )
 if(MSVC)
+    set_source_files_properties("${QSA_SOLAR_DIR}/astronomy/astronomy.c" PROPERTIES COMPILE_OPTIONS "/w")
     target_compile_options(qsa_native PRIVATE /W4)
 else()
+    set_source_files_properties("${QSA_SOLAR_DIR}/astronomy/astronomy.c" PROPERTIES COMPILE_OPTIONS "-w")
     target_compile_options(qsa_native PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
 endif()
 if(UNIX AND NOT APPLE)
@@ -88,6 +93,8 @@ install(TARGETS qsa_native
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(FILES include/quransource_adhan.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/QuranSourceAdhan")
+install(FILES "${QSA_SOLAR_DIR}/astronomy/LICENSE" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/QuranSourceAdhan"
+        RENAME AstronomyEngine-LICENSE)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/QuranSourceAdhanConfig.cmake"
               "${CMAKE_CURRENT_BINARY_DIR}/QuranSourceAdhanConfigVersion.cmake"
         DESTINATION "${QSA_CONFIG_DIR}")

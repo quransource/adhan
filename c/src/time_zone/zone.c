@@ -94,7 +94,7 @@ int32_t qsa_local_day(const qsa_zone *zone, int64_t utc_seconds) {
     return (int32_t)qsa_floor_div(utc_seconds + offset_span(zone, utc_seconds).offset, QSA_DAY_SECONDS);
 }
 
-bool qsa_local_day_exists(const qsa_zone *zone, int32_t day) {
+bool qsa_local_day_start(const qsa_zone *zone, int32_t day, int64_t *utc) {
     const int64_t midnight = (int64_t)day * QSA_DAY_SECONDS;
     const int64_t end = midnight + 2 * QSA_DAY_SECONDS;
     /* IANA UTC offsets are less than one day. Test each overlapping UTC span. */
@@ -103,8 +103,17 @@ bool qsa_local_day_exists(const qsa_zone *zone, int32_t day) {
         const int64_t next = span.next < end ? span.next : end;
         const int64_t local_start = start + span.offset;
         const int64_t local_end = next + span.offset;
-        if (local_start < midnight + QSA_DAY_SECONDS && local_end > midnight) return true;
+        if (local_start < midnight + QSA_DAY_SECONDS && local_end > midnight) {
+            *utc = local_start >= midnight ? start : midnight - span.offset;
+            return true;
+        }
         start = next;
     }
     return false;
+}
+
+
+bool qsa_local_day_exists(const qsa_zone *zone, int32_t day) {
+    int64_t start;
+    return qsa_local_day_start(zone, day, &start);
 }

@@ -150,6 +150,72 @@ static void check_invalid_inputs(void) {
     CHECK(strcmp(qsa_status_message(QSA_UNAVAILABLE), "prayer times unavailable") == 0);
 }
 
+static void check_astronomy(void) {
+    const qsa_observer karachi = {24.8607, 67.0011, 0};
+    const int64_t at = INT64_C(1798804800000);
+    qsa_sun_times_result sun;
+    CHECK(qsa_sun_times(karachi, "2027-01-01", "Asia/Karachi", &sun) == QSA_OK);
+    CHECK(sun.astronomical_dawn.available && sun.sunrise.available && sun.sunset.available);
+    CHECK(llabs(sun.sunrise.time - INT64_C(1798769796439)) < 2000);
+    CHECK(sun.astronomical_dawn.time < sun.nautical_dawn.time && sun.solar_noon.time < sun.sunset.time);
+    CHECK(sun.civil_dusk.time < sun.nautical_dusk.time && sun.nautical_dusk.time < sun.astronomical_dusk.time);
+    const qsa_observer polar = {78.22, 15.64, 0};
+    CHECK(qsa_sun_times(polar, "2027-06-21", "Arctic/Longyearbyen", &sun) == QSA_OK);
+    CHECK(!sun.sunrise.available && sun.solar_noon.available);
+    CHECK(qsa_sun_times(karachi, "2011-12-30", "Pacific/Apia", &sun) == QSA_INVALID_DATE);
+
+    qsa_moon_times_result moon;
+    CHECK(qsa_moon_times(karachi, "2027-01-01", "Asia/Karachi", &moon) == QSA_OK);
+    CHECK(moon.moonrise.available && moon.moonset.available);
+    CHECK(llabs(moon.moonrise.time - INT64_C(1798749211813)) < 2000);
+    qsa_sky_position_result position;
+    CHECK(qsa_sky_position(QSA_MOON, at, karachi, &position) == QSA_OK);
+    CHECK(fabs(position.altitude_degrees + 52.83878) < 0.03 && fabs(position.azimuth_degrees - 275.48925) < 0.03);
+    CHECK(qsa_sky_position(99, at, karachi, &position) == QSA_INVALID_ARGUMENT);
+    CHECK(qsa_sky_position(QSA_SUN, at, (qsa_observer){0, 0, NAN}, &position) == QSA_INVALID_ARGUMENT);
+    qsa_moon_phase_result phase;
+    CHECK(qsa_moon_phase(at, &phase) == QSA_OK);
+    CHECK(fabs(phase.angle_degrees - 290.07042) < 0.03 && fabs(phase.illuminated_fraction - 0.33021) < 0.001);
+    qsa_moon_quarter quarter;
+    CHECK(qsa_next_moon_quarter(at, &quarter) == QSA_OK);
+    CHECK(quarter.phase == QSA_NEW_MOON && llabs(quarter.time - INT64_C(1799353505910)) < 2000);
+    CHECK(qsa_next_moon_quarter(INT64_MAX, &quarter) == QSA_INVALID_DATE);
+}
+
+static void check_parameters(void) {
+    const qsa_location location = {24.8607, 67.0011, "Asia/Karachi", QSA_KARACHI, QSA_HANAFI};
+    qsa_parameters parameters;
+    CHECK(qsa_parameters_for_method(QSA_KARACHI, QSA_HANAFI, &parameters) == QSA_OK);
+    qsa_timetable baseline, adjusted;
+    CHECK(qsa_prayer_times(location, "2027-01-01", &baseline) == QSA_OK);
+    int64_t named;
+    CHECK(qsa_time_for_prayer(&baseline, QSA_SUNRISE, &named) == QSA_OK && named == baseline.sunrise);
+    CHECK(qsa_time_for_prayer(&baseline, 999, &named) == QSA_INVALID_ARGUMENT);
+    int32_t rule;
+    CHECK(qsa_recommended_high_latitude_rule(-60, &rule) == QSA_OK && rule == QSA_SEVENTH_OF_NIGHT);
+    qsa_night_portions_result portions;
+    parameters.high_latitude = QSA_TWILIGHT_ANGLE;
+    CHECK(qsa_night_portions(&parameters, &portions) == QSA_OK && fabs(portions.fajr - 0.3) < 1e-12);
+    parameters.high_latitude = QSA_MIDDLE_OF_NIGHT;
+    parameters.adjustments.fajr = 3;
+    CHECK(qsa_prayer_times_with_parameters(location, "2027-01-01", &parameters, &adjusted) == QSA_OK);
+    CHECK(adjusted.fajr - baseline.fajr == 180000 && adjusted.asr == baseline.asr);
+    qsa_dated_timetable dated;
+    CHECK(qsa_prayer_times_at_with_parameters(location, adjusted.dhuhr, &parameters, &dated) == QSA_OK);
+    CHECK(dated.times.fajr == adjusted.fajr);
+    size_t count;
+    CHECK(qsa_prayer_calendar_with_parameters(location, "2027-01-01", "2027-01-01", &parameters,
+        &dated, 1, &count) == QSA_OK && count == 1 && dated.times.fajr == adjusted.fajr);
+    qsa_observances observances;
+    CHECK(qsa_prayer_observances_with_parameters(location, "2027-01-01", &parameters, 20, 10, &observances) == QSA_OK);
+    CHECK(qsa_prayer_times_with_parameters(location, "2027-01-02", &parameters, &adjusted) == QSA_OK);
+    CHECK(observances.following_fajr == adjusted.fajr);
+    parameters.rounding = 99;
+    CHECK(qsa_prayer_times_with_parameters(location, "2027-01-01", &parameters, &adjusted) == QSA_INVALID_ARGUMENT);
+    CHECK(qsa_parameters_for_method(QSA_CUSTOM, QSA_HANAFI, &parameters) == QSA_OK);
+    CHECK(parameters.method == QSA_CUSTOM && parameters.adjustments.fajr == 0);
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     CHECK(qsa_abi_version() == QSA_ABI_VERSION);
@@ -157,6 +223,8 @@ int main(int argc, char **argv) {
     check_timetables(argv[1]);
     check_time_zones();
     check_invalid_inputs();
+    check_astronomy();
+    check_parameters();
 
     qsa_location location = {24.8607, 67.0011, "Asia/Karachi", QSA_KARACHI, QSA_HANAFI};
     qsa_timetable times = {0};

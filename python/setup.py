@@ -48,6 +48,8 @@ class BuildLibrary(build_py):
             subprocess.run(["cmake", "--build", str(build), "--config", "Release"], check=True)
             shutil.copy2(output / name, destination / name)
         shutil.copy2(REPOSITORY / "LICENSE", destination / "LICENSE")
+        shutil.copy2(REPOSITORY / "rust" / "engine" / "astronomy" / "LICENSE",
+                     destination / "AstronomyEngine-LICENSE")
 
 
 setup(distclass=BinaryDistribution, cmdclass={"build_py": BuildLibrary, "bdist_wheel": PlatformWheel})
