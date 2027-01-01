@@ -34,12 +34,15 @@ On systems with GNU coreutils, run `sha256sum -c SHA256SUMS.txt` from the direct
 
 ## Publish to npm
 
-The first npm release needs an npm account with permission to publish under the `@quransource` scope. Publishing the GitHub release runs [the npm workflow](../.github/workflows/publish-npm.yml), which skips publication if the package does not yet exist. For the initial release:
+The first npm release needs an npm account with permission to publish under the `@quransource` scope. Bootstrap the package before enabling [the npm workflow](../.github/workflows/publish-npm.yml):
 
-1. Publish the GitHub Release as described above. The npm workflow detects that the package does not yet exist and skips publication.
+1. Publish the GitHub Release as described above.
 2. Download the release's npm archive and `SHA256SUMS.txt`, and verify the archive's checksum as described above. Sign in with `npm login` and publish the verified archive with `npm publish ./quransource-adhan-<version>.tgz --access public`. Confirm that the npm account has access to the `@quransource` scope. npm may require interactive verification.
-3. Shortly before the next release, configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers/) in the npm package settings: GitHub organization `quransource`, repository `adhan`, workflow filename `publish-npm.yml`, and no environment. Allow `npm publish`. A new trusted publisher expires if it does not successfully publish within two days.
+3. Configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers/) in the npm package settings: GitHub organization `quransource`, repository `adhan`, workflow filename `publish-npm.yml`, and no environment. Allow `npm publish`. A new trusted publisher expires if it does not successfully publish within two days.
+4. Set the GitHub Actions repository variable `NPM_PUBLISH_ENABLED` to `true`, then manually run **Publish npm package** on `main` to verify the trusted publisher.
 
-For subsequent releases, publishing the GitHub Release downloads and verifies the same tested archive and publishes it to npm using GitHub Actions OIDC. The source repository must be public for npm provenance. To retry a failed publish, run the **Publish npm package** workflow manually with the published release tag. npm package versions cannot be overwritten; check the registry before retrying if the publish step may have succeeded.
+After setup, every push to `main` runs the npm workflow. It finds the highest stable npm version, increments its patch number in the build workspace, runs the JavaScript suite, tests the packed archive in a fresh consumer, and publishes that archive using GitHub Actions OIDC. Runs are serialized (GitHub queues up to 100) to avoid assigning the same version. A manual run also publishes a new patch version. If a run fails, inspect whether it published before retrying: a manual run assigns a new patch version and publishes the current `main` commit.
+
+These automatic npm versions are independent of the versions stored in the repository and the coordinated GitHub releases for all languages. Publishing a GitHub Release does not itself publish to npm. The source repository must be public for npm provenance.
 
 The workflow creates GitHub release assets using the repository’s Actions token. Publishing to PyPI, crates.io, NuGet.org, Maven Central, or Packagist requires separate registry configuration.

@@ -6,11 +6,11 @@ The C library, Swift, Rust, and the native bindings share a C solar solver. Kotl
 
 ## Choose your package
 
-Choose your language below. The installation commands build from a local checkout and use the project’s package names and local artifacts.
+Choose your language below. JavaScript is available on npm; the other installation commands use a local checkout and its artifacts.
 
 | Platform | Package | Install |
 | --- | --- | --- |
-| JavaScript and TypeScript | `@quransource/adhan` | [npm archive](#javascript-and-typescript) |
+| JavaScript and TypeScript | `@quransource/adhan` | [npm](#javascript-and-typescript) |
 | Swift | `QuranSourceAdhan` | [Xcode and SwiftPM](#swift) |
 | Java | `com.quransource:adhan-java` | [Local Maven repository](#java-and-kotlinjvm) |
 | Kotlin/JVM | `com.quransource:adhan-kotlin` | [Local Maven repository](#java-and-kotlinjvm) |
@@ -39,18 +39,10 @@ Run build commands from the `adhan` checkout unless a step specifies your app di
 
 ### JavaScript and TypeScript
 
-Use Node.js 22 or later. Build the npm archive in the checkout.
+Use Node.js 22 or later. From your app directory, install the package from npm:
 
 ```sh
-cd javascript
-npm ci
-npm pack
-```
-
-From your app directory, install the archive. Use the filename printed by `npm pack` if the version has changed.
-
-```sh
-npm install "/path/to/adhan/javascript/quransource-adhan-0.1.0.tgz"
+npm install @quransource/adhan
 ```
 
 Your JavaScript or TypeScript code can now import from `@quransource/adhan`. [JavaScript and TypeScript guide](javascript/README.md)

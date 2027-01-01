@@ -2,19 +2,20 @@
 
 Calculate Islamic prayer times for a location’s local date and time zone. This is a JavaScript ES module with built-in TypeScript declarations. Use Node.js 22 or later for Node projects.
 
-## Install from this checkout
+## Install
 
-From the repository root, build the npm archive.
+From your application directory, install the package from npm.
+
+```sh
+npm install @quransource/adhan
+```
+
+To test a checkout before publication, build and install its archive instead:
 
 ```sh
 cd javascript
 npm ci
 npm pack
-```
-
-From your application directory, install the generated archive.
-
-```sh
 npm install /path/to/adhan/javascript/quransource-adhan-0.1.0.tgz
 ```
 
