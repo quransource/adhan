@@ -38,8 +38,15 @@ static void check_reference(const char *path) {
     CHECK(fclose(fixture) == 0);
 }
 
-static void check_timetables(const char *directory) {
-    FILE *fixture = open_fixture(directory, "prayer-times.csv");
+static void check_timetables(const char *directory, const char *file, int64_t tolerance, unsigned rows) {
+    static const char *const names[] = {
+        [QSA_MUSLIM_WORLD_LEAGUE] = "muslimWorldLeague", [QSA_EGYPTIAN] = "egyptian",
+        [QSA_KARACHI] = "karachi", [QSA_UMM_AL_QURA] = "ummAlQura", [QSA_DUBAI] = "dubai",
+        [QSA_MOONSIGHTING_COMMITTEE] = "moonsightingCommittee", [QSA_NORTH_AMERICA] = "northAmerica",
+        [QSA_KUWAIT] = "kuwait", [QSA_QATAR] = "qatar", [QSA_SINGAPORE] = "singapore",
+        [QSA_TEHRAN] = "tehran", [QSA_TURKEY] = "turkey",
+    };
+    FILE *fixture = open_fixture(directory, file);
     char line[512], name[100], zone[100], date[11], method[100], madhab[20];
     CHECK(fgets(line, sizeof line, fixture));
     unsigned count = 0;
@@ -49,10 +56,9 @@ static void check_timetables(const char *directory) {
         CHECK(sscanf(line, "%99[^,],%lf,%lf,%10[^,],%99[^,],%99[^,],%19[^,],%lld,%lld,%lld,%lld,%lld,%lld",
             name, &latitude, &longitude, date, zone, method, madhab, &expected[0], &expected[1], &expected[2],
             &expected[3], &expected[4], &expected[5]) == 13);
-        int32_t preset = QSA_KARACHI;
-        if (strcmp(method, "muslimWorldLeague") == 0) preset = QSA_MUSLIM_WORLD_LEAGUE;
-        else if (strcmp(method, "northAmerica") == 0) preset = QSA_NORTH_AMERICA;
-        else CHECK(strcmp(method, "karachi") == 0);
+        int32_t preset = 0;
+        while (preset <= QSA_TURKEY && strcmp(method, names[preset]) != 0) ++preset;
+        CHECK(preset <= QSA_TURKEY);
         CHECK(strcmp(madhab, "shafi") == 0 || strcmp(madhab, "hanafi") == 0);
         const qsa_location location = {latitude, longitude, zone, preset,
             strcmp(madhab, "shafi") == 0 ? QSA_SHAFI : QSA_HANAFI};
@@ -62,16 +68,24 @@ static void check_timetables(const char *directory) {
             exit(1);
         }
         const int64_t actual[] = {times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha};
+        qsa_parameters settings;
+        qsa_timetable editable;
+        CHECK(qsa_parameters_for_method(preset, location.madhab, &settings) == QSA_OK);
+        CHECK(qsa_prayer_times_with_parameters(location, date, &settings, &editable) == QSA_OK);
+        const int64_t from_settings[] = {editable.fajr, editable.sunrise, editable.dhuhr,
+            editable.asr, editable.maghrib, editable.isha};
         for (size_t i = 0; i < 6; ++i) {
-            if (llabs(actual[i] - expected[i] * 1000) > 60000) {
-                fprintf(stderr, "%s event %zu outside the one-minute tolerance\n", name, i);
+            CHECK(actual[i] == from_settings[i]);
+            if (llabs(actual[i] - expected[i] * 1000) > tolerance) {
+                fprintf(stderr, "%s: %s event %zu expected %lld s, got %lld ms\n",
+                    file, name, i, expected[i], (long long)actual[i]);
                 exit(1);
             }
             if (i) CHECK(actual[i - 1] < actual[i]);
         }
         ++count;
     }
-    CHECK(!ferror(fixture) && count >= 28);
+    CHECK(!ferror(fixture) && count >= rows);
     CHECK(fclose(fixture) == 0);
 }
 
@@ -220,7 +234,8 @@ int main(int argc, char **argv) {
     CHECK(argc == 2);
     CHECK(qsa_abi_version() == QSA_ABI_VERSION);
     check_reference(argv[1]);
-    check_timetables(argv[1]);
+    check_timetables(argv[1], "prayer-times.csv", 60000, 28);
+    check_timetables(argv[1], "preset-timetables.csv", 0, 24);
     check_time_zones();
     check_invalid_inputs();
     check_astronomy();

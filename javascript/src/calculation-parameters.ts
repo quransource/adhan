@@ -1,3 +1,5 @@
+import { namedPresets } from "./method-presets.js";
+
 type Value<T> = T[keyof T];
 const adjustments = () => ({ fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 });
 export type PrayerAdjustments = ReturnType<typeof adjustments>;
@@ -50,28 +52,22 @@ export class CalculationParameters {
   }
 }
 
-type PresetSettings = readonly [number, number, number?, number?, Partial<PrayerAdjustments>?];
-const presets = {
-  MuslimWorldLeague: [18, 17, 0, 0, { dhuhr: 1 }],
-  Egyptian: [19.5, 17.5, 0, 0, { dhuhr: 1 }],
-  Karachi: [18, 18, 0, 0, { dhuhr: 1 }],
-  UmmAlQura: [18.5, 0, 90],
-  Dubai: [18.2, 18.2, 0, 0, { sunrise: -3, dhuhr: 3, asr: 3, maghrib: 3 }],
-  MoonsightingCommittee: [18, 18, 0, 0, { dhuhr: 5, maghrib: 3 }],
-  NorthAmerica: [15, 15, 0, 0, { dhuhr: 1 }],
-  Kuwait: [18, 17.5],
-  Qatar: [18, 0, 90],
-  Singapore: [20, 18, 0, 0, { dhuhr: 1 }],
-  Tehran: [17.7, 14, 0, 4.5],
-  Turkey: [18, 17, 0, 0, { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 }],
-  Other: [0, 0],
-} satisfies Record<string, PresetSettings>;
+type PresetSettings = {
+  fajrAngle: number;
+  ishaAngle: number;
+  ishaInterval?: number;
+  maghribAngle?: number;
+  offsets?: Partial<PrayerAdjustments>;
+  rounding?: Value<typeof Rounding>;
+};
+const presets = { ...namedPresets, Other: { fajrAngle: 0, ishaAngle: 0 } } satisfies
+  Record<string, PresetSettings>;
 
 function parametersFor(method: Preset): CalculationParameters {
-  const [fajr, isha, interval, maghrib, offsets]: PresetSettings = presets[method];
-  const parameters = new CalculationParameters(method, fajr, isha, interval, maghrib);
+  const { fajrAngle, ishaAngle, ishaInterval, maghribAngle, offsets, rounding }: PresetSettings = presets[method];
+  const parameters = new CalculationParameters(method, fajrAngle, ishaAngle, ishaInterval, maghribAngle);
   Object.assign(parameters.methodAdjustments, offsets);
-  if (method === "Singapore") parameters.rounding = Rounding.Up;
+  parameters.rounding = rounding ?? Rounding.Nearest;
   return parameters;
 }
 

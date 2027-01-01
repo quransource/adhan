@@ -9,6 +9,13 @@ enum {
     QSA_SOLAR_EVENT_COUNT
 };
 
+/* Preset IDs shared by the C ABI and the Swift and Rust adapters. */
+enum {
+    QSA_PRESET_MUSLIM_WORLD_LEAGUE, QSA_PRESET_EGYPTIAN, QSA_PRESET_KARACHI, QSA_PRESET_UMM_AL_QURA,
+    QSA_PRESET_DUBAI, QSA_PRESET_MOONSIGHTING_COMMITTEE, QSA_PRESET_NORTH_AMERICA, QSA_PRESET_KUWAIT,
+    QSA_PRESET_QATAR, QSA_PRESET_SINGAPORE, QSA_PRESET_TEHRAN, QSA_PRESET_TURKEY, QSA_PRESET_COUNT
+};
+
 typedef struct {
     double fajr_angle, isha_angle, maghrib_angle;
     double isha_interval;
@@ -21,6 +28,9 @@ typedef struct {
     int32_t seasonal;       /* 1 to use the seasonal twilight model */
     int32_t shafaq;         /* 0 general, 1 red, 2 white */
 } QsaSolarSettings;
+
+/* Copy preset settings into caller-owned storage. Returns 0 for an unknown ID. */
+int32_t qsa_engine_preset(int32_t method, QsaSolarSettings *out);
 
 /*
  * Compute six UTC times in seconds from the supplied UTC midnight.

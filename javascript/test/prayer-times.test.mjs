@@ -10,27 +10,29 @@ const examples = [
   { latitude: -21.1368, longitude: -175.2011, date: "2027-01-01", timeZone: "Pacific/Tongatapu" },
 ];
 
-const fixture = readFileSync(new URL("../../test-fixtures/prayer-times.csv", import.meta.url), "utf8");
-for (const row of fixture.trimEnd().split("\n").slice(1)) {
-  const [name, latitude, longitude, date, timeZone, method, madhab, ...expected] = row.split(",");
-  test(`matches the reference timetable for ${name}`, () => {
-    const times = prayerTimes({
-      latitude: Number(latitude), longitude: Number(longitude), date, timeZone, method, madhab,
+for (const [file, tolerance] of [["prayer-times.csv", 60], ["preset-timetables.csv", 0]]) {
+  const fixture = readFileSync(new URL(`../../test-fixtures/${file}`, import.meta.url), "utf8");
+  for (const row of fixture.trimEnd().split("\n").slice(1)) {
+    const [name, latitude, longitude, date, timeZone, method, madhab, ...expected] = row.split(",");
+    test(`${file}: ${name}`, () => {
+      const times = prayerTimes({
+        latitude: Number(latitude), longitude: Number(longitude), date, timeZone, method, madhab,
+      });
+      const formatter = new Intl.DateTimeFormat("en", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      });
+      const parts = formatter.formatToParts(times.dhuhr);
+      const [year, month, day] = ["year", "month", "day"]
+        .map(type => parts.find(part => part.type === type).value);
+      assert.equal(`${year}-${month}-${day}`, date);
+      const ordered = Object.values(times).map(time => time.getTime() / 1000);
+      for (const [index, instant] of ordered.entries()) {
+        const difference = Math.abs(instant - Number(expected[index]));
+        assert.ok(difference <= tolerance, `${Object.keys(times)[index]} differs by ${difference} seconds`);
+      }
+      assert.ok(ordered.every((time, index) => index === 0 || ordered[index - 1] < time));
     });
-    const formatter = new Intl.DateTimeFormat("en", {
-      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-    });
-    const parts = formatter.formatToParts(times.dhuhr);
-    const [year, month, day] = ["year", "month", "day"]
-      .map(type => parts.find(part => part.type === type).value);
-    assert.equal(`${year}-${month}-${day}`, date);
-    const ordered = Object.values(times).map(time => time.getTime() / 1000);
-    for (const [index, instant] of ordered.entries()) {
-      const difference = Math.abs(instant - Number(expected[index]));
-      assert.ok(difference <= 60, `${Object.keys(times)[index]} differs by ${difference} seconds`);
-    }
-    assert.ok(ordered.every((time, index) => index === 0 || ordered[index - 1] < time));
-  });
+  }
 }
 
 test("calculates the same instants across ordinary host time zones", () => {

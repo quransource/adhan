@@ -23,6 +23,8 @@ Use [the architecture guide](docs/architecture.md) to locate build entry points 
 
 Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python, PHP, and .NET bindings. Regenerate the PHP FFI declarations with `php php/tools/generate-ffi.php` when changing the public C header. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
 
+Edit [the shared preset definitions](tools/calculation-presets.json) when changing a named method. Run `python3 tools/generate_presets.py` and commit the generated C, TypeScript, and Java tables. Swift and Rust read the C engine’s presets. The preset timetable tests compare all 12 methods against recorded UTC instants.
+
 Keep the astronomy adapters aligned with the five operations in the [API reference](docs/api.md#astronomy). Keep vendored ephemeris sources and their MIT notices together. Verify changes against the shared reference case before updating an expected value.
 
 ## Public API and calculation changes

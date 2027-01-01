@@ -38,17 +38,18 @@ func rejectsInvalidOrSkippedDates(date: String) {
     }
 }
 
-@Test func referenceTimetables() throws {
-    let rows = try fixtureRows("prayer-times.csv", columns: 13)
-    let methods: [Substring: PrayerCalculationMethod] = [
-        "karachi": .karachi, "muslimWorldLeague": .muslimWorldLeague, "northAmerica": .northAmerica,
-    ]
+@Test(arguments: [("prayer-times.csv", 60.0), ("preset-timetables.csv", 0.0)])
+func referenceTimetables(file: String, tolerance: Double) throws {
+    let rows = try fixtureRows(file, columns: 13)
+    let methods = Dictionary(uniqueKeysWithValues: PrayerCalculationMethod.allCases.map {
+        (String(describing: $0), $0)
+    })
     let madhabs: [Substring: PrayerMadhab] = ["shafi": .shafi, "hanafi": .hanafi]
     let prayers = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"]
     for columns in rows {
         let latitude = try #require(Double(columns[1]))
         let longitude = try #require(Double(columns[2]))
-        let method = try #require(methods[columns[5]])
+        let method = try #require(methods[String(columns[5])])
         let madhab = try #require(madhabs[columns[6]])
         let times = try prayerTimes(
             latitude: latitude, longitude: longitude, date: String(columns[3]),
@@ -57,7 +58,7 @@ func rejectsInvalidOrSkippedDates(date: String) {
         let actual = [times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha]
         for (index, instant) in actual.enumerated() {
             let expected = try #require(Double(columns[index + 7]))
-            #expect(abs(instant.timeIntervalSince1970 - expected) <= 60,
+            #expect(abs(instant.timeIntervalSince1970 - expected) <= tolerance,
                     "\(columns[0]) \(prayers[index])")
         }
     }

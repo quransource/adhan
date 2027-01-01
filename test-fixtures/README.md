@@ -4,6 +4,8 @@
 
 The implementations allow a one-minute difference from this historical baseline. The fixtures capture calculated times. Mosque timetables can apply additional local conventions.
 
+`preset-timetables.csv` records all 12 named methods for Karachi in winter with Hanafi and London in summer with Shafi. Before consolidating the preset definitions, the TypeScript and C implementations produced identical UTC instants for all 24 rows. Tests compare these regression values exactly. The fixture records previous package behavior, while the independent solar model is covered by `solar-reference.csv`.
+
 `instant-dates.csv` records a location, an ISO UTC instant, and its expected civil date. These cases cover the local date differing from the UTC date, an exact midnight boundary, a fractional time-zone offset, and both occurrences of a repeated DST hour. All packages compare the date exactly and verify that the resulting timetable equals an explicit calculation for that date.
 
 `observances.csv` records civil date pairs, morning buffers, and unadjusted solar markers in Unix seconds. The marker values were captured from the JavaScript API with a UTC host. All packages verify Ishraq, Duha, evening Awwabin, and Tahajjud against the solar markers and local prayer timetables. The date pairs cover both DST changes, the International Date Line, and a year boundary.

@@ -34,17 +34,30 @@ class AdhanTest {
         method: String, madhab: String, fajr: Long, sunrise: Long, dhuhr: Long,
         asr: Long, maghrib: Long, isha: Long,
     ) {
-        val calculationMethod = when (method) {
-            "karachi" -> PrayerCalculationMethod.KARACHI
-            "muslimWorldLeague" -> PrayerCalculationMethod.MUSLIM_WORLD_LEAGUE
-            "northAmerica" -> PrayerCalculationMethod.NORTH_AMERICA
-            else -> error("Unknown fixture method $method")
-        }
+        checkTimetable(name, latitude, longitude, date, zone, method, madhab,
+            listOf(fajr, sunrise, dhuhr, asr, maghrib, isha), 60)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = ["/preset-timetables.csv"], numLinesToSkip = 1)
+    fun preservesEveryPreset(
+        name: String, latitude: Double, longitude: Double, date: String, zone: String,
+        method: String, madhab: String, fajr: Long, sunrise: Long, dhuhr: Long,
+        asr: Long, maghrib: Long, isha: Long,
+    ) {
+        checkTimetable(name, latitude, longitude, date, zone, method, madhab,
+            listOf(fajr, sunrise, dhuhr, asr, maghrib, isha), 0)
+    }
+
+    private fun checkTimetable(
+        name: String, latitude: Double, longitude: Double, date: String, zone: String,
+        method: String, madhab: String, expected: List<Long>, tolerance: Long,
+    ) {
+        val calculationMethod = PrayerCalculationMethod.valueOf(method.replace(Regex("([A-Z])"), "_$1").uppercase())
         val times = prayerTimes(latitude, longitude, date, zone, calculationMethod, PrayerMadhab.valueOf(madhab.uppercase()))
         val actual = listOf(times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha)
-        val expected = listOf(fajr, sunrise, dhuhr, asr, maghrib, isha)
         actual.zip(expected).forEachIndexed { index, (instant, expectedSeconds) ->
-            assertTrue(kotlin.math.abs(instant.epochSecond - expectedSeconds) <= 60, "$name prayer ${index + 1}")
+            assertTrue(kotlin.math.abs(instant.epochSecond - expectedSeconds) <= tolerance, "$name prayer ${index + 1}")
         }
         assertTrue(actual.zipWithNext().all { (earlier, later) -> earlier < later })
         assertEquals(date, times.dhuhr.atZone(ZoneId.of(zone)).toLocalDate().toString())

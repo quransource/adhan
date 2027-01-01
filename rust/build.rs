@@ -1,5 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=engine/solar.c");
+    println!("cargo:rerun-if-changed=engine/presets.inc");
     println!("cargo:rerun-if-changed=engine/include/qsa_solar.h");
     cc::Build::new()
         .file("engine/solar.c")

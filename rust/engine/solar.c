@@ -1,6 +1,16 @@
 #include "qsa_solar.h"
 #include <math.h>
 
+static const QsaSolarSettings presets[QSA_PRESET_COUNT] = {
+#include "presets.inc"
+};
+
+int32_t qsa_engine_preset(int32_t method, QsaSolarSettings *out) {
+    if (method < 0 || method >= QSA_PRESET_COUNT || !out) return 0;
+    *out = presets[method];
+    return 1;
+}
+
 static const double rad = 0.017453292519943295;
 static const double day_minutes = 1440;
 

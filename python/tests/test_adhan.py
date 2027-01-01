@@ -1,5 +1,6 @@
 import csv
 import math
+import re
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -48,6 +49,19 @@ class AdhanTests(unittest.TestCase):
                                     self.calculator.prayer_times("2027-01-02")).last_third_of_the_night,
                         windows.following_fajr)
         self.assertTrue(math.isclose(Calculator(40.7128, -74.006, "UTC").qibla_direction(), 58.48, abs_tol=0.1))
+
+    def test_reference_timetables(self):
+        for name, tolerance in (("prayer-times.csv", 60), ("preset-timetables.csv", 0)):
+            with (FIXTURES / name).open(encoding="utf-8", newline="") as file:
+                for row in csv.DictReader(file):
+                    with self.subTest(fixture=name, case=row["name"]):
+                        method = Method[re.sub(r"([A-Z])", r"_\1", row["method"]).upper()]
+                        calculator = Calculator(float(row["latitude"]), float(row["longitude"]), row["timeZone"],
+                                                method, Madhab[row["madhab"].upper()])
+                        times = calculator.prayer_times(row["date"])
+                        for event in ("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"):
+                            actual = getattr(times, event).timestamp()
+                            self.assertAlmostEqual(actual, int(row[event]), delta=tolerance, msg=event)
 
     def test_reference_solar_precision(self):
         with (FIXTURES / "solar-reference.csv").open(encoding="utf-8", newline="") as file:

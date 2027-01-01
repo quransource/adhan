@@ -96,41 +96,25 @@ impl CalculationParameters {
 
     /// Creates editable settings using the named preset.
     pub fn for_method(method: Method) -> Self {
-        let (fajr, isha) = match method {
-            Method::MuslimWorldLeague | Method::Turkey => (18.0, 17.0),
-            Method::Egyptian => (19.5, 17.5),
-            Method::Karachi | Method::MoonsightingCommittee => (18.0, 18.0),
-            Method::UmmAlQura => (18.5, 0.0),
-            Method::Dubai => (18.2, 18.2),
-            Method::NorthAmerica => (15.0, 15.0),
-            Method::Kuwait => (18.0, 17.5),
-            Method::Qatar => (18.0, 0.0),
-            Method::Singapore => (20.0, 18.0),
-            Method::Tehran => (17.7, 14.0),
-        };
-        let mut parameters = Self::new(fajr, isha);
-        parameters.method = Some(method);
-        match method {
-            Method::MuslimWorldLeague
-            | Method::Egyptian
-            | Method::Karachi
-            | Method::NorthAmerica => {
-                parameters.method_minutes[2] = 1.0;
-            }
-            Method::UmmAlQura | Method::Qatar => parameters.isha_interval = 90.0,
-            Method::Dubai => parameters.method_minutes = [0.0, -3.0, 3.0, 3.0, 3.0, 0.0],
-            Method::MoonsightingCommittee => {
-                parameters.method_minutes = [0.0, 0.0, 5.0, 0.0, 3.0, 0.0]
-            }
-            Method::Singapore => {
-                parameters.method_minutes[2] = 1.0;
-                parameters.rounding = Rounding::Up;
-            }
-            Method::Tehran => parameters.maghrib_angle = 4.5,
-            Method::Turkey => parameters.method_minutes = [0.0, -7.0, 5.0, 4.0, 7.0, 0.0],
-            Method::Kuwait => {}
+        let mut preset = SolarSettings::default();
+        // Method discriminants follow the shared C preset IDs. The solver fills one settings value.
+        let found = unsafe { qsa_engine_preset(method as i32, &mut preset) };
+        assert_eq!(found, 1, "unknown native calculation preset");
+        Self {
+            method: Some(method),
+            fajr_angle: preset.fajr_angle,
+            isha_angle: preset.isha_angle,
+            isha_interval: preset.isha_interval,
+            maghrib_angle: preset.maghrib_angle,
+            rounding: match preset.rounding {
+                0 => Rounding::Nearest,
+                1 => Rounding::Up,
+                2 => Rounding::None,
+                _ => unreachable!("unknown preset rounding"),
+            },
+            method_minutes: preset.adjustments,
+            ..Self::default()
         }
-        parameters
     }
 
     pub fn with_madhab(mut self, madhab: Madhab) -> Self {
@@ -145,6 +129,7 @@ impl CalculationParameters {
 }
 
 // Matches QsaSolarSettings in engine/include/qsa_solar.h.
+#[derive(Default)]
 #[repr(C)]
 struct SolarSettings {
     fajr_angle: f64,
@@ -161,6 +146,7 @@ struct SolarSettings {
 }
 
 unsafe extern "C" {
+    fn qsa_engine_preset(method: i32, out: *mut SolarSettings) -> i32;
     fn qsa_engine_markers(epoch_day: i32, latitude: f64, longitude: f64, times: *mut i64) -> i32;
     fn qsa_engine_bearing(latitude: f64, longitude: f64) -> f64;
     fn qsa_engine_calculate(

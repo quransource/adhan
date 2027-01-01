@@ -53,6 +53,8 @@ The Moonsighting Committee preset uses a seasonal twilight model with latitude-d
 
 The C solar solver is built into the C, Swift, and Rust packages. The source lives in the Rust directory so Cargo can include it in the crate. CMake compiles it directly into the C library. The TypeScript and JVM ports use the same equations, presets, and rounding rules. Kotlin calls into Java.
 
+The [preset definitions](../tools/calculation-presets.json) hold the named methods’ angles, intervals, offsets, and rounding in one place. The C library, Swift, and Rust read the same preset table from the C engine. JavaScript and Java use tables generated from the same definitions, which keeps npm and JVM builds independent of native library loading. Each package supplies its own public types and date handling. The generated tables are included in the source tree, so package builds use their existing toolchains. [Preset update instructions](../AGENTS.md#where-code-belongs)
+
 ## Native package boundary
 
 The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, PHP exposes UTC `DateTimeImmutable`, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows. It also compiles the shared C astronomy adapter, which Swift and Rust use directly. The JVM and JavaScript packages use the corresponding implementations of the same ephemeris.
@@ -62,6 +64,7 @@ The PHP package loads an installed C library through FFI and uses generated decl
 ## Verification
 
 - **Shared timetables** exercise the same input dates across packages with a one-minute tolerance for the historical baseline. The precision tests compare 48 solar-date cases with an independent astronomical model across both hemispheres and the International Date Line. TypeScript also checks Fajr, Isha, and both Asr conventions against independent altitude crossings.
+- **Preset regression tests** compare all 12 named methods to exact UTC instants for Karachi in winter and London in summer, using both Asr conventions across the two locations. CI also checks the generated tables against their source.
 - **Calendar tests** compare inclusive ranges with the single-day API, including leap day, DST, year boundaries, and skipped local dates.
 - **Package tests** exercise the public prayer and astronomy operations, including the Karachi solar and lunar reference values, absent polar events, and editable settings in the native bindings. The JavaScript suite also checks the generated declarations using NodeNext and Bundler resolution.
 

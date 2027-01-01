@@ -16,59 +16,27 @@ public final class Adhan {
     private Adhan() {}
 
     public enum Method {
-        MUSLIM_WORLD_LEAGUE(18, 17),
-        EGYPTIAN(19.5, 17.5),
-        KARACHI(18, 18),
-        UMM_AL_QURA(18.5, 0),
-        DUBAI(18.2, 18.2),
-        MOONSIGHTING_COMMITTEE(18, 18),
-        NORTH_AMERICA(15, 15),
-        KUWAIT(18, 17.5),
-        QATAR(18, 0),
-        SINGAPORE(20, 18),
-        TEHRAN(17.7, 14),
-        TURKEY(18, 17);
-
-        private final double fajrAngle;
-        private final double ishaAngle;
-
-        Method(double fajrAngle, double ishaAngle) {
-            this.fajrAngle = fajrAngle;
-            this.ishaAngle = ishaAngle;
-        }
+        MUSLIM_WORLD_LEAGUE, EGYPTIAN, KARACHI, UMM_AL_QURA, DUBAI, MOONSIGHTING_COMMITTEE,
+        NORTH_AMERICA, KUWAIT, QATAR, SINGAPORE, TEHRAN, TURKEY;
 
         /** Builds editable calculation parameters for this preset. */
         public CalculationParameters parameters(Madhab madhab) {
             if (madhab == null) {
                 throw new IllegalArgumentException("Provide a madhab.");
             }
-            var parameters = new CalculationParameters(this, fajrAngle, ishaAngle);
+            var preset = MethodPreset.forMethod(this);
+            var parameters = new CalculationParameters(this, preset.fajrAngle(), preset.ishaAngle());
+            parameters.ishaInterval = preset.ishaInterval();
+            parameters.maghribAngle = preset.maghribAngle();
             parameters.madhab = madhab;
+            parameters.rounding = preset.rounding();
             var offsets = parameters.methodAdjustments;
-            switch (this) {
-                case MUSLIM_WORLD_LEAGUE, EGYPTIAN, KARACHI, NORTH_AMERICA -> offsets.dhuhr = 1;
-                case UMM_AL_QURA, QATAR -> parameters.ishaInterval = 90;
-                case DUBAI -> {
-                    offsets.sunrise = -3;
-                    offsets.dhuhr = offsets.asr = offsets.maghrib = 3;
-                }
-                case MOONSIGHTING_COMMITTEE -> {
-                    offsets.dhuhr = 5;
-                    offsets.maghrib = 3;
-                }
-                case SINGAPORE -> {
-                    offsets.dhuhr = 1;
-                    parameters.rounding = CalculationParameters.Rounding.UP;
-                }
-                case TEHRAN -> parameters.maghribAngle = 4.5;
-                case TURKEY -> {
-                    offsets.sunrise = -7;
-                    offsets.dhuhr = 5;
-                    offsets.asr = 4;
-                    offsets.maghrib = 7;
-                }
-                case KUWAIT -> { }
-            }
+            offsets.fajr = preset.fajr();
+            offsets.sunrise = preset.sunrise();
+            offsets.dhuhr = preset.dhuhr();
+            offsets.asr = preset.asr();
+            offsets.maghrib = preset.maghrib();
+            offsets.isha = preset.isha();
             return parameters;
         }
     }

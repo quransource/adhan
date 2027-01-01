@@ -3,15 +3,32 @@ use quransource_adhan::{prayer_times, DailyPrayerTimes, Madhab, Method, PrayerTi
 
 #[test]
 fn matches_reference_timetables() {
-    let fixture = include_str!("../../test-fixtures/prayer-times.csv");
+    check_timetables(include_str!("../../test-fixtures/prayer-times.csv"), 60);
+}
+
+#[test]
+fn preserves_every_preset() {
+    check_timetables(include_str!("../../test-fixtures/preset-timetables.csv"), 0);
+}
+
+fn check_timetables(fixture: &str, tolerance: u64) {
     let labels = ["Fajr", "sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
     for row in fixture.lines().skip(1) {
         let columns: Vec<_> = row.split(',').collect();
         let name = columns[0];
         let method = match columns[5] {
-            "karachi" => Method::Karachi,
             "muslimWorldLeague" => Method::MuslimWorldLeague,
+            "egyptian" => Method::Egyptian,
+            "karachi" => Method::Karachi,
+            "ummAlQura" => Method::UmmAlQura,
+            "dubai" => Method::Dubai,
+            "moonsightingCommittee" => Method::MoonsightingCommittee,
             "northAmerica" => Method::NorthAmerica,
+            "kuwait" => Method::Kuwait,
+            "qatar" => Method::Qatar,
+            "singapore" => Method::Singapore,
+            "tehran" => Method::Tehran,
+            "turkey" => Method::Turkey,
             method => panic!("unknown fixture method: {method}"),
         };
         let madhab = match columns[6] {
@@ -40,7 +57,7 @@ fn matches_reference_timetables() {
             let expected = columns[index + 7].parse::<i64>().unwrap();
             let difference = instant.timestamp().abs_diff(expected);
             assert!(
-                difference <= 60,
+                difference <= tolerance,
                 "{name} {}: {difference} seconds",
                 labels[index]
             );

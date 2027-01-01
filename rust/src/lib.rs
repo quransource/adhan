@@ -22,18 +22,19 @@ pub use schedule::{qibla_direction, sunnah_times, NightPrayerTimes, PrayerEvent,
 /// Supported prayer calculation presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
-    MuslimWorldLeague,
-    Egyptian,
-    Karachi,
-    UmmAlQura,
-    Dubai,
-    MoonsightingCommittee,
-    NorthAmerica,
-    Kuwait,
-    Qatar,
-    Singapore,
-    Tehran,
-    Turkey,
+    // Keep these IDs aligned with the preset IDs in engine/include/qsa_solar.h.
+    MuslimWorldLeague = 0,
+    Egyptian = 1,
+    Karachi = 2,
+    UmmAlQura = 3,
+    Dubai = 4,
+    MoonsightingCommittee = 5,
+    NorthAmerica = 6,
+    Kuwait = 7,
+    Qatar = 8,
+    Singapore = 9,
+    Tehran = 10,
+    Turkey = 11,
 }
 
 impl Method {

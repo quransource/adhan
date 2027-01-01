@@ -73,20 +73,19 @@ function calculator(array $row, Method $method = Method::MuslimWorldLeague, Madh
 
 function sharedFixtures(): void
 {
-    foreach (fixture('prayer-times.csv') as $row) {
-        $method = match ($row['method']) {
-            'karachi' => Method::Karachi,
-            'muslimWorldLeague' => Method::MuslimWorldLeague,
-            'northAmerica' => Method::NorthAmerica,
-        };
-        $madhab = match ($row['madhab']) {
-            'shafi' => Madhab::Shafi,
-            'hanafi' => Madhab::Hanafi,
-        };
-        $times = calculator($row, $method, $madhab)->prayerTimes($row['date']);
-        foreach (Prayer::cases() as $prayer) {
-            $field = lcfirst($prayer->name);
-            near(epoch($times->timeForPrayer($prayer)), (float) $row[$field], 60, "{$row['name']} {$field}");
+    $methods = array_column(Method::cases(), null, 'name');
+    foreach (['prayer-times.csv' => 60, 'preset-timetables.csv' => 0] as $file => $tolerance) {
+        foreach (fixture($file) as $row) {
+            $method = $methods[ucfirst($row['method'])];
+            $madhab = match ($row['madhab']) {
+                'shafi' => Madhab::Shafi,
+                'hanafi' => Madhab::Hanafi,
+            };
+            $times = calculator($row, $method, $madhab)->prayerTimes($row['date']);
+            foreach (Prayer::cases() as $prayer) {
+                $field = lcfirst($prayer->name);
+                near(epoch($times->timeForPrayer($prayer)), (float) $row[$field], $tolerance, "{$file} {$row['name']} {$field}");
+            }
         }
     }
 

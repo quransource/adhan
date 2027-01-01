@@ -6,23 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Preset angles and minute offsets in Fajr through Isha order. */
-static const QsaSolarSettings presets[] = {
-    [QSA_MUSLIM_WORLD_LEAGUE] = {.fajr_angle = 18, .isha_angle = 17, .adjustments = {0, 0, 1}},
-    [QSA_EGYPTIAN] = {.fajr_angle = 19.5, .isha_angle = 17.5, .adjustments = {0, 0, 1}},
-    [QSA_KARACHI] = {.fajr_angle = 18, .isha_angle = 18, .adjustments = {0, 0, 1}},
-    [QSA_UMM_AL_QURA] = {.fajr_angle = 18.5, .isha_interval = 90},
-    [QSA_DUBAI] = {.fajr_angle = 18.2, .isha_angle = 18.2, .adjustments = {0, -3, 3, 3, 3}},
-    [QSA_MOONSIGHTING_COMMITTEE] = {.fajr_angle = 18, .isha_angle = 18,
-        .adjustments = {0, 0, 5, 0, 3}, .seasonal = 1},
-    [QSA_NORTH_AMERICA] = {.fajr_angle = 15, .isha_angle = 15, .adjustments = {0, 0, 1}},
-    [QSA_KUWAIT] = {.fajr_angle = 18, .isha_angle = 17.5},
-    [QSA_QATAR] = {.fajr_angle = 18, .isha_interval = 90},
-    [QSA_SINGAPORE] = {.fajr_angle = 20, .isha_angle = 18, .adjustments = {0, 0, 1}, .rounding = 1},
-    [QSA_TEHRAN] = {.fajr_angle = 17.7, .isha_angle = 14, .maghrib_angle = 4.5},
-    [QSA_TURKEY] = {.fajr_angle = 18, .isha_angle = 17, .adjustments = {0, -7, 5, 4, 7}},
-};
-
 typedef struct {
     qsa_location location;
     const qsa_zone *zone;
@@ -33,16 +16,14 @@ typedef int32_t (*qsa_solar_calculator)(int32_t seed, const qsa_context *context
 static const int day_offsets[] = {0, -1, 1};
 
 static bool valid_preset(qsa_location location) {
-    return location.method >= 0 && (size_t)location.method < sizeof presets / sizeof presets[0]
+    return location.method >= 0 && location.method < QSA_PRESET_COUNT
         && (location.madhab == QSA_SHAFI || location.madhab == QSA_HANAFI);
 }
 
 qsa_status qsa_parameters_for_method(int32_t method, int32_t madhab, qsa_parameters *out) {
-    if (!out || (madhab != QSA_SHAFI && madhab != QSA_HANAFI)
-        || method < QSA_CUSTOM || (method >= 0 && (size_t)method >= sizeof presets / sizeof presets[0])) {
-        return QSA_INVALID_ARGUMENT;
-    }
-    const QsaSolarSettings selected = method == QSA_CUSTOM ? (QsaSolarSettings){0} : presets[method];
+    if (!out || (madhab != QSA_SHAFI && madhab != QSA_HANAFI)) return QSA_INVALID_ARGUMENT;
+    QsaSolarSettings selected = {0};
+    if (method != QSA_CUSTOM && !qsa_engine_preset(method, &selected)) return QSA_INVALID_ARGUMENT;
     const double *offsets = selected.adjustments;
     *out = (qsa_parameters){.fajr_angle = selected.fajr_angle, .isha_angle = selected.isha_angle,
         .maghrib_angle = selected.maghrib_angle, .isha_interval = selected.isha_interval,
@@ -57,7 +38,7 @@ static bool valid_angle(double angle) {
 
 static bool apply_parameters(const qsa_parameters *p, QsaSolarSettings *out) {
     if ((p->madhab != QSA_SHAFI && p->madhab != QSA_HANAFI)
-        || p->method < QSA_CUSTOM || (p->method >= 0 && (size_t)p->method >= sizeof presets / sizeof presets[0])
+        || p->method < QSA_CUSTOM || p->method >= QSA_PRESET_COUNT
         || p->high_latitude < QSA_MIDDLE_OF_NIGHT || p->high_latitude > QSA_TWILIGHT_ANGLE
         || p->polar < QSA_POLAR_UNRESOLVED || p->polar > QSA_NEAREST_DATE
         || p->rounding < QSA_ROUND_NEAREST || p->rounding > QSA_ROUND_NONE
@@ -87,7 +68,7 @@ static qsa_status init_context(qsa_location location, bool use_preset, const qsa
     *context = (qsa_context){.location = location, .zone = zone};
     if (p) return apply_parameters(p, &context->settings) ? QSA_OK : QSA_INVALID_ARGUMENT;
     if (use_preset) {
-        context->settings = presets[location.method];
+        if (!qsa_engine_preset(location.method, &context->settings)) return QSA_INVALID_ARGUMENT;
         context->settings.shadow = location.madhab == QSA_HANAFI ? 2 : 1;
     }
     return QSA_OK;

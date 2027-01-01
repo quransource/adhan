@@ -47,6 +47,9 @@ ExpectError(Status.InvalidTimeZone, () => new Calculator(0, 0, "Invalid").Prayer
 ExpectError(Status.InvalidArgument, () => new Calculator(0, 0, "UTC", (Method)99).PrayerTimes(date));
 ExpectError(Status.Unavailable, () => new Calculator(78, 15, "Arctic/Longyearbyen").SolarMarkers(new DateOnly(2026, 6, 21)));
 
+CheckTimetables("prayer-times.csv", 60);
+CheckTimetables("preset-timetables.csv", 0);
+
 var rows = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "solar-reference.csv"));
 Check(rows.Length == 49, "precision fixture length");
 foreach (var row in rows.Skip(1))
@@ -63,7 +66,30 @@ foreach (var row in rows.Skip(1))
         Check(Math.Abs(actual[index].ToUnixTimeSeconds() - expected) <= 60, $"solar reference {columns[0]}");
     }
 }
-Console.WriteLine("C# API checks and 48 solar reference cases passed.");
+Console.WriteLine("C# API, timetable, and solar reference checks passed.");
+
+static void CheckTimetables(string file, long tolerance)
+{
+    var culture = CultureInfo.InvariantCulture;
+    foreach (var row in File.ReadLines(Path.Combine(AppContext.BaseDirectory, file)).Skip(1))
+    {
+        var columns = row.Split(',');
+        var latitude = double.Parse(columns[1], culture);
+        var longitude = double.Parse(columns[2], culture);
+        var date = DateOnly.ParseExact(columns[3], "yyyy-MM-dd", culture);
+        var method = Enum.Parse<Method>(columns[5], ignoreCase: true);
+        var madhab = Enum.Parse<Madhab>(columns[6], ignoreCase: true);
+        var times = new Calculator(latitude, longitude, columns[4], method, madhab).PrayerTimes(date);
+        DateTimeOffset[] actual = [times.Fajr, times.Sunrise, times.Dhuhr, times.Asr, times.Maghrib, times.Isha];
+        string[] events = ["Fajr", "sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+        for (int index = 0; index < actual.Length; index++)
+        {
+            var expected = long.Parse(columns[index + 7], culture);
+            var difference = Math.Abs(actual[index].ToUnixTimeMilliseconds() - expected * 1000);
+            Check(difference <= tolerance * 1000, $"{file} {columns[0]} {events[index]} differs by {difference} ms");
+        }
+    }
+}
 
 static void Check(bool condition, string context)
 {

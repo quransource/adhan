@@ -23,6 +23,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: javascript/package-lock.json
+      - run: python3 ../tools/generate_presets.py --check
       - run: npm ci
       - run: npm test
       - run: npm pack --dry-run

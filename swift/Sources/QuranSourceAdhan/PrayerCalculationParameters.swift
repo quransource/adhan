@@ -1,3 +1,5 @@
+import QsaSolarEngine
+
 /// Offsets in whole minutes, applied after calculating the astronomical events.
 public struct PrayerAdjustments: Sendable {
     public var fajr: Int
@@ -75,30 +77,39 @@ public struct PrayerCalculationParameters: Sendable {
 extension PrayerCalculationMethod {
     /// Builds editable calculation parameters for this preset.
     public func parameters(madhab: PrayerMadhab = .hanafi) -> PrayerCalculationParameters {
-        let angles: (Double, Double)
-        var interval = 0
-        var maghrib: Double?
-        var offsets = PrayerAdjustments()
-        switch self {
-        case .muslimWorldLeague: angles = (18, 17); offsets.dhuhr = 1
-        case .egyptian: angles = (19.5, 17.5); offsets.dhuhr = 1
-        case .karachi: angles = (18, 18); offsets.dhuhr = 1
-        case .ummAlQura: angles = (18.5, 0); interval = 90
-        case .dubai: angles = (18.2, 18.2); offsets = .init(sunrise: -3, dhuhr: 3, asr: 3, maghrib: 3)
-        case .moonsightingCommittee: angles = (18, 18); offsets = .init(dhuhr: 5, maghrib: 3)
-        case .northAmerica: angles = (15, 15); offsets.dhuhr = 1
-        case .kuwait: angles = (18, 17.5)
-        case .qatar: angles = (18, 0); interval = 90
-        case .singapore: angles = (20, 18); offsets.dhuhr = 1
-        case .tehran: angles = (17.7, 14); maghrib = 4.5
-        case .turkey: angles = (18, 17); offsets = .init(sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7)
+        let id = switch self {
+        case .muslimWorldLeague: QSA_PRESET_MUSLIM_WORLD_LEAGUE
+        case .egyptian: QSA_PRESET_EGYPTIAN
+        case .karachi: QSA_PRESET_KARACHI
+        case .ummAlQura: QSA_PRESET_UMM_AL_QURA
+        case .dubai: QSA_PRESET_DUBAI
+        case .moonsightingCommittee: QSA_PRESET_MOONSIGHTING_COMMITTEE
+        case .northAmerica: QSA_PRESET_NORTH_AMERICA
+        case .kuwait: QSA_PRESET_KUWAIT
+        case .qatar: QSA_PRESET_QATAR
+        case .singapore: QSA_PRESET_SINGAPORE
+        case .tehran: QSA_PRESET_TEHRAN
+        case .turkey: QSA_PRESET_TURKEY
         }
-        var result = PrayerCalculationParameters(fajrAngle: angles.0, ishaAngle: angles.1,
-                                                ishaInterval: interval, maghribAngle: maghrib)
+        var preset = QsaSolarSettings()
+        let found = qsa_engine_preset(Int32(id), &preset)
+        precondition(found == 1, "Unknown native calculation preset")
+        let offsets = preset.adjustments
+        var result = PrayerCalculationParameters(
+            fajrAngle: preset.fajr_angle, ishaAngle: preset.isha_angle,
+            ishaInterval: Int(preset.isha_interval),
+            maghribAngle: preset.maghrib_angle == 0 ? nil : preset.maghrib_angle
+        )
         result.method = self
         result.madhab = madhab
-        result.methodAdjustments = offsets
-        if self == .singapore { result.rounding = .up }
+        result.methodAdjustments = PrayerAdjustments(
+            fajr: Int(offsets.0), sunrise: Int(offsets.1), dhuhr: Int(offsets.2),
+            asr: Int(offsets.3), maghrib: Int(offsets.4), isha: Int(offsets.5)
+        )
+        guard let rounding = PrayerRounding(rawValue: preset.rounding) else {
+            preconditionFailure("Unknown preset rounding")
+        }
+        result.rounding = rounding
         return result
     }
 }
