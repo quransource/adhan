@@ -32,4 +32,14 @@ The CMake install contains C and C++ on Linux, macOS, and Windows, with Objectiv
 
 On systems with GNU coreutils, run `sha256sum -c SHA256SUMS.txt` from the directory containing all downloaded assets. On macOS, use `shasum -a 256 -c SHA256SUMS.txt`. If you download only one asset, compare its digest to the corresponding line.
 
-The workflow creates GitHub release assets using the repository’s Actions token. Publishing to npm, PyPI, crates.io, NuGet.org, Maven Central, or Packagist requires separate registry configuration.
+## Publish to npm
+
+The first npm release needs an npm account with permission to publish under the `@quransource` scope. Publishing the GitHub release runs [the npm workflow](../.github/workflows/publish-npm.yml), which skips publication if the package does not yet exist. For the initial release:
+
+1. Publish the GitHub Release as described above. The npm workflow detects that the package does not yet exist and skips publication.
+2. Download the release's npm archive and `SHA256SUMS.txt`, and verify the archive's checksum as described above. Sign in with `npm login` and publish the verified archive with `npm publish ./quransource-adhan-<version>.tgz --access public`. Confirm that the npm account has access to the `@quransource` scope. npm may require interactive verification.
+3. Shortly before the next release, configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers/) in the npm package settings: GitHub organization `quransource`, repository `adhan`, workflow filename `publish-npm.yml`, and no environment. Allow `npm publish`. A new trusted publisher expires if it does not successfully publish within two days.
+
+For subsequent releases, publishing the GitHub Release downloads and verifies the same tested archive and publishes it to npm using GitHub Actions OIDC. The source repository must be public for npm provenance. To retry a failed publish, run the **Publish npm package** workflow manually with the published release tag. npm package versions cannot be overwritten; check the registry before retrying if the publish step may have succeeded.
+
+The workflow creates GitHub release assets using the repository’s Actions token. Publishing to PyPI, crates.io, NuGet.org, Maven Central, or Packagist requires separate registry configuration.
