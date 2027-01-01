@@ -3,9 +3,12 @@ package com.quransource.adhan;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Duration;
+import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 class ScheduleTest {
     @ParameterizedTest
@@ -25,6 +28,26 @@ class ScheduleTest {
         assertEquals(PrayerName.FAJR, times.currentPrayer(times.sunrise()).orElseThrow().prayer());
         assertEquals(times.dhuhr(), times.nextPrayer(times.sunrise()).orElseThrow().time());
         assertTrue(times.nextPrayer(times.isha()).isEmpty());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/prayer-lookups.csv", numLinesToSkip = 1)
+    void sharedPrayerLookupBoundaries(String name, String anchor, long offset, String current, String next) {
+        var times = timetable("2027-01-01");
+        var time = anchor.equals("sunrise") ? times.sunrise() : times.timeForPrayer(prayer(anchor));
+        var at = time.plusMillis(offset);
+        assertEquals(expectedEvent(times, current), times.currentPrayer(at), name);
+        assertEquals(expectedEvent(times, next), times.nextPrayer(at), name);
+    }
+
+    private static PrayerName prayer(String name) {
+        return PrayerName.valueOf(name.toUpperCase(Locale.ROOT));
+    }
+
+    private static Optional<PrayerEvent> expectedEvent(DailyPrayerTimes times, String name) {
+        if (name.equals("none")) return Optional.empty();
+        var prayer = prayer(name);
+        return Optional.of(new PrayerEvent(prayer, times.timeForPrayer(prayer)));
     }
 
     @Test

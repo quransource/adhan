@@ -26,3 +26,5 @@ Results represent absolute instants as `NSDate` values. Use `prayerTimesAtInstan
 Use `QSAAstronomy.h` for Sun and Moon events, apparent positions, lunar phases, and quarter searches. [Astronomy function reference](../docs/api.md#astronomy)
 
 See the [calculation settings reference](../docs/api.md#calculation-settings) for custom angles, offsets, rounding, and polar fallback.
+
+Use the [horizon elevation reference](../docs/api.md#height-above-the-horizon) to configure sunrise and sunset for a known height above either horizon.

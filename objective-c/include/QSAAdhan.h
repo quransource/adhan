@@ -62,7 +62,6 @@ typedef NS_ENUM(int32_t, QSAPrayer) {
 @property(nonatomic, readonly, nullable) QSAPrayerWindow *awwabinAfterMaghrib;
 @property(nonatomic, readonly, nullable) QSAPrayerWindow *tahajjud;
 @property(nonatomic, readonly, nullable) QSAPrayerWindow *preferredTahajjud;
-@property(nonatomic, readonly, nullable) QSAPrayerWindow *witr;
 @property(nonatomic, readonly) NSDate *middleOfTheNight;
 @property(nonatomic, readonly) NSDate *lastThirdOfTheNight;
 @property(nonatomic, readonly) NSDate *followingFajr;
@@ -81,6 +80,12 @@ typedef NS_ENUM(int32_t, QSAPrayer) {
 /// Creates a calculator with a copy of the supplied editable settings.
 - (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
                       parameters:(qsa_parameters)parameters;
+/// Creates a calculator with configured eastern and western horizon heights in meters.
+- (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
+                      parameters:(qsa_parameters)parameters elevationFromHorizon:(qsa_horizon_elevation)elevation;
+- (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
+                          method:(QSAMethod)method madhab:(QSAMadhab)madhab
+            elevationFromHorizon:(qsa_horizon_elevation)elevation;
 - (instancetype)init NS_UNAVAILABLE;
 /// Calculates the timetable for a local date in YYYY-MM-DD format.
 - (nullable QSAPrayerTimes *)prayerTimesForDate:(NSString *)date error:(NSError **)error;

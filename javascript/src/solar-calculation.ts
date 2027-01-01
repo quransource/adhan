@@ -1,7 +1,10 @@
 const radians = Math.PI / 180;
 export const minutesPerDay = 1440;
 export const millisecondsPerDay = 86400000;
-const horizon = -50 / 60 * radians;
+function horizon(elevation: number): number {
+  const altitude = -50 / 60 - 0.035333 * Math.sqrt(elevation);
+  return altitude > -90 ? altitude * radians : NaN;
+}
 
 export function epochDay(year: number, month: number, day: number): number {
   const date = new Date(0);
@@ -36,14 +39,14 @@ export class SolarDay {
   private readonly meanNoon: number;
   private readonly latitude: number;
 
-  constructor(private readonly day: number, latitude: number, longitude: number) {
+  constructor(private readonly day: number, latitude: number, longitude: number, elevation = { sunrise: 0, sunset: 0 }) {
     this.latitude = latitude * radians;
     this.meanNoon = 720 - 4 * (longitude === -180 ? 180 : longitude);
     let noon = this.meanNoon;
     for (let i = 0; i < 4; i++) noon = this.meanNoon - solarPosition(day, noon).correction;
     this.noon = noon;
-    this.sunrise = this.crossing(-1, horizon);
-    this.sunset = this.crossing(1, horizon);
+    this.sunrise = this.crossing(-1, horizon(elevation.sunrise));
+    this.sunset = this.crossing(1, horizon(elevation.sunset));
   }
 
   twilight(degrees: number, direction: -1 | 1): number {

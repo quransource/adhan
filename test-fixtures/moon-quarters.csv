@@ -1,0 +1,9 @@
+name,afterMillis,phase,timeMillis
+pre-epoch,-2635200000,lastQuarter,-2578136952
+new-moon,1798804800000,newMoon,1799353505910
+first-quarter,1799539200000,firstQuarter,1800045305099
+full-moon,1800144000000,fullMoon,1800620270281
+last-quarter,1800835200000,lastQuarter,1801220166214
+leap-day,1835438400000,firstQuarter,1835773379056
+year-rollover,1798761599999,newMoon,1799353505910
+after-full-moon,1800630000000,lastQuarter,1801220166214

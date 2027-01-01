@@ -1,3 +1,4 @@
+import { horizonElevations } from "./calculation-parameters.js";
 import { Temporal } from "@js-temporal/polyfill";
 import { calendarDate, followingLocalDate, localNoon, validateCoordinates } from "./location.js";
 import { epochDay, millisecondsPerDay, SolarDay } from "./solar-calculation.js";
@@ -11,12 +12,13 @@ import type {
 export function solarMarkers(options: SolarMarkerOptions): SolarMarkers {
   const { latitude, longitude, date, timeZone } = options;
   validateCoordinates(latitude, longitude);
+  const elevation = horizonElevations(options.elevationFromHorizon);
   const day = calendarDate(date);
   localNoon(day, timeZone);
   for (const offset of [0, -1, 1]) {
     const seed = day.add({ days: offset });
     const epoch = epochDay(seed.year, seed.month, seed.day);
-    const solar = new SolarDay(epoch, latitude, longitude);
+    const solar = new SolarDay(epoch, latitude, longitude, elevation);
     const time = (minute: number) => new Date(epoch * millisecondsPerDay + Math.round(minute) * 60000);
     const [sunrise, solarNoon, sunset] = [solar.sunrise, solar.noon, solar.sunset].map(time);
     if (!(sunrise < solarNoon && solarNoon < sunset)) continue;
@@ -38,7 +40,7 @@ export function prayerObservances(
     throw new RangeError("Prayer window offsets must be nonnegative whole minutes.");
   }
   const { maghrib, isha } = prayerTimes(options);
-  const solar = solarMarkers(options);
+  const solar = solarMarkers({ ...options, elevationFromHorizon: options.parameters?.elevationFromHorizon });
   const { fajr } = prayerTimes({ ...options, date: followingLocalDate(options.date, options.timeZone) });
 
   const sunset = solar.sunset.getTime();
@@ -62,7 +64,6 @@ export function prayerObservances(
     awwabinAfterMaghrib: window(Math.max(sunset, maghrib.getTime()), Math.min(isha.getTime(), dawn)),
     tahajjud,
     preferredTahajjud: window(Math.max(afterIsha, lastThird), dawn),
-    witr: tahajjud,
     middleOfTheNight: new Date(sunset + night / 2),
     lastThirdOfTheNight: new Date(lastThird),
     followingFajr: fajr,

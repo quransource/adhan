@@ -16,10 +16,6 @@ public record PrayerObservances(
         Instant middleOfTheNight,
         Instant lastThirdOfTheNight,
         Instant followingFajr) {
-    public Optional<PrayerWindow> witr() {
-        return tahajjud;
-    }
-
     static PrayerObservances calculate(SolarMarkers solar, DailyPrayerTimes today,
             Instant fajr, PrayerObservanceOptions options) {
         var sunset = solar.sunset();

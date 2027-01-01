@@ -4,7 +4,7 @@ export const namedPresets = {
   Egyptian: { fajrAngle: 19.5, ishaAngle: 17.5, offsets: { dhuhr: 1 } },
   Karachi: { fajrAngle: 18, ishaAngle: 18, offsets: { dhuhr: 1 } },
   UmmAlQura: { fajrAngle: 18.5, ishaAngle: 0, ishaInterval: 90 },
-  Dubai: { fajrAngle: 18.2, ishaAngle: 18.2, offsets: { sunrise: -3, dhuhr: 3, asr: 3, maghrib: 3 } },
+  Dubai: { fajrAngle: 18.2, ishaAngle: 18.2, offsets: { sunrise: -3, dhuhr: 3, asr: 1, maghrib: 3 } },
   MoonsightingCommittee: { fajrAngle: 18, ishaAngle: 18, offsets: { dhuhr: 5, maghrib: 3 } },
   NorthAmerica: { fajrAngle: 15, ishaAngle: 15, offsets: { dhuhr: 1 } },
   Kuwait: { fajrAngle: 18, ishaAngle: 17.5 },

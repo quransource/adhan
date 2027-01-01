@@ -52,38 +52,33 @@ fn calculates_solar_markers_and_voluntary_prayer_windows() {
         .unwrap();
         for (actual, expected) in [solar.sunrise, solar.solar_noon, solar.sunset]
             .into_iter()
-            .zip(&columns[8..])
+            .zip(&columns[8..11])
         {
             assert!(
                 actual.timestamp().abs_diff(expected.parse().unwrap()) <= 60,
                 "{name}: {actual}"
             );
         }
-        let duha = result.duha.unwrap();
-        assert_eq!(
-            result.ishraq,
-            Some(solar.sunrise + Duration::minutes(options.minutes_after_sunrise.into())),
-            "{name}"
-        );
-        assert_eq!(Some(duha.start), result.ishraq, "{name}");
-        assert_eq!(
-            duha.end,
-            solar.solar_noon - Duration::minutes(options.minutes_before_solar_noon.into()),
-            "{name}"
-        );
+        if columns[11] == "1" {
+            let duha = result.duha.unwrap();
+            let opening = solar.sunrise + Duration::minutes(options.minutes_after_sunrise.into());
+            assert_eq!(result.ishraq, Some(opening), "{name}");
+            assert_eq!(duha.start, opening, "{name}");
+            assert_eq!(
+                duha.end,
+                solar.solar_noon - Duration::minutes(options.minutes_before_solar_noon.into()),
+                "{name}"
+            );
+        } else {
+            assert_eq!(result.ishraq, None, "{name}");
+            assert_eq!(result.duha, None, "{name}");
+        }
         let awwabin = result.awwabin_after_maghrib.unwrap();
         assert_eq!(
             (awwabin.start, awwabin.end),
             (today.maghrib, today.isha),
             "{name}"
         );
-        let tahajjud = result.tahajjud.unwrap();
-        assert_eq!(
-            (tahajjud.start, tahajjud.end),
-            (today.isha, following.fajr),
-            "{name}"
-        );
-        assert_eq!(result.witr(), result.tahajjud, "{name}");
         assert_eq!(result.following_fajr, following.fajr, "{name}");
         let night = following.fajr - solar.sunset;
         assert_eq!(
@@ -96,11 +91,24 @@ fn calculates_solar_markers_and_voluntary_prayer_windows() {
             solar.sunset + night * 2 / 3,
             "{name}"
         );
-        assert_eq!(
-            result.preferred_tahajjud.unwrap().start,
-            today.isha.max(result.last_third_of_the_night),
-            "{name}"
-        );
+        if columns[12] == "1" {
+            let tahajjud = result.tahajjud.unwrap();
+            assert_eq!(
+                (tahajjud.start, tahajjud.end),
+                (today.isha, following.fajr),
+                "{name}"
+            );
+            let preferred = result.preferred_tahajjud.unwrap();
+            assert_eq!(
+                preferred.start,
+                today.isha.max(result.last_third_of_the_night),
+                "{name}"
+            );
+            assert_eq!(preferred.end, following.fajr, "{name}");
+        } else {
+            assert_eq!(result.tahajjud, None, "{name}");
+            assert_eq!(result.preferred_tahajjud, None, "{name}");
+        }
     }
 }
 

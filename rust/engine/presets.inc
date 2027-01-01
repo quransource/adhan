@@ -17,7 +17,7 @@
     },
     [QSA_PRESET_DUBAI] = {
         .fajr_angle = 18.2, .isha_angle = 18.2, .isha_interval = 0, .maghrib_angle = 0,
-        .adjustments = {0, -3, 3, 3, 3, 0}, .rounding = 0, .seasonal = 0,
+        .adjustments = {0, -3, 3, 1, 3, 0}, .rounding = 0, .seasonal = 0,
     },
     [QSA_PRESET_MOONSIGHTING_COMMITTEE] = {
         .fajr_angle = 18, .isha_angle = 18, .isha_interval = 0, .maghrib_angle = 0,

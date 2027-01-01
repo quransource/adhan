@@ -122,7 +122,6 @@ static QSAPrayerWindow *QSAWindow(qsa_window value) {
     return self;
 }
 - (NSDate *)ishraq { return self.duha.start; }
-- (QSAPrayerWindow *)witr { return self.tahajjud; }
 @end
 
 @interface QSANightTimes ()
@@ -175,6 +174,7 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
     QSAMadhab _madhab;
     BOOL _hasParameters;
     qsa_parameters _parameters;
+    qsa_horizon_elevation _elevation;
 }
 - (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
                           method:(QSAMethod)method madhab:(QSAMadhab)madhab {
@@ -197,14 +197,29 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
     return self;
 }
 
+- (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
+                      parameters:(qsa_parameters)parameters elevationFromHorizon:(qsa_horizon_elevation)elevation {
+    if ((self = [self initWithLatitude:latitude longitude:longitude timeZone:timeZone parameters:parameters])) {
+        _elevation = elevation;
+    }
+    return self;
+}
+- (instancetype)initWithLatitude:(double)latitude longitude:(double)longitude timeZone:(NSString *)timeZone
+                          method:(QSAMethod)method madhab:(QSAMadhab)madhab
+            elevationFromHorizon:(qsa_horizon_elevation)elevation {
+    if ((self = [self initWithLatitude:latitude longitude:longitude timeZone:timeZone method:method madhab:madhab])) {
+        _elevation = elevation;
+    }
+    return self;
+}
+
 - (qsa_location)location {
     return (qsa_location){_latitude, _longitude, QSAString(_timeZone), _method, _madhab};
 }
 - (QSAPrayerTimes *)prayerTimesForDate:(NSString *)date error:(NSError **)error {
     qsa_timetable result;
-    qsa_status status = _hasParameters
-        ? qsa_prayer_times_with_parameters([self location], QSAString(date), &_parameters, &result)
-        : qsa_prayer_times([self location], QSAString(date), &result);
+    qsa_status status = qsa_prayer_times_with_elevation([self location], QSAString(date),
+        _hasParameters ? &_parameters : NULL, _elevation, &result);
     return QSACheck(status, error) ? [[QSAPrayerTimes alloc] initWithNative:result] : nil;
 }
 - (QSADatedPrayerTimes *)prayerTimesAtInstant:(NSDate *)instant error:(NSError **)error {
@@ -214,9 +229,8 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
         return nil;
     }
     qsa_dated_timetable result;
-    qsa_status status = _hasParameters
-        ? qsa_prayer_times_at_with_parameters([self location], at, &_parameters, &result)
-        : qsa_prayer_times_at([self location], at, &result);
+    qsa_status status = qsa_prayer_times_at_with_elevation([self location], at,
+        _hasParameters ? &_parameters : NULL, _elevation, &result);
     return QSACheck(status, error) ? [[QSADatedPrayerTimes alloc] initWithNative:result] : nil;
 }
 - (NSArray<QSADatedPrayerTimes *> *)prayerCalendarFrom:(NSString *)first through:(NSString *)last error:(NSError **)error {
@@ -225,9 +239,7 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
     const char *start = QSAString(first);
     const char *end = QSAString(last);
     const qsa_parameters *parameters = _hasParameters ? &_parameters : NULL;
-    qsa_status status = parameters
-        ? qsa_prayer_calendar_with_parameters(location, start, end, parameters, NULL, 0, &count)
-        : qsa_prayer_calendar(location, start, end, NULL, 0, &count);
+    qsa_status status = qsa_prayer_calendar_with_elevation(location, start, end, parameters, _elevation, NULL, 0, &count);
     if (!QSACheck(status, error)) return nil;
     qsa_dated_timetable *buffer = calloc(count, sizeof(*buffer));
     if (!buffer) {
@@ -235,8 +247,7 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
         return nil;
     }
     @try {
-        status = parameters ? qsa_prayer_calendar_with_parameters(location, start, end, parameters, buffer, count, &count)
-            : qsa_prayer_calendar(location, start, end, buffer, count, &count);
+        status = qsa_prayer_calendar_with_elevation(location, start, end, parameters, _elevation, buffer, count, &count);
         if (!QSACheck(status, error)) return nil;
         NSMutableArray<QSADatedPrayerTimes *> *results = [NSMutableArray arrayWithCapacity:count];
         for (size_t index = 0; index < count; index++) {
@@ -249,15 +260,14 @@ static QSAPrayerEvent *QSALookup(QSAPrayerTimes *times, NSDate *instant, int32_t
 }
 - (QSASolarMarkers *)solarMarkersForDate:(NSString *)date error:(NSError **)error {
     qsa_solar_times result;
-    qsa_status status = qsa_solar_markers([self location], QSAString(date), &result);
+    qsa_status status = qsa_solar_markers_with_elevation([self location], QSAString(date), _elevation, &result);
     return QSACheck(status, error) ? [[QSASolarMarkers alloc] initWithNative:result] : nil;
 }
 - (QSAPrayerObservances *)prayerObservancesForDate:(NSString *)date minutesAfterSunrise:(uint32_t)after
                             minutesBeforeSolarNoon:(uint32_t)before error:(NSError **)error {
     qsa_observances result;
-    qsa_status status = _hasParameters
-        ? qsa_prayer_observances_with_parameters([self location], QSAString(date), &_parameters, after, before, &result)
-        : qsa_prayer_observances([self location], QSAString(date), after, before, &result);
+    qsa_status status = qsa_prayer_observances_with_elevation([self location], QSAString(date),
+        _hasParameters ? &_parameters : NULL, _elevation, after, before, &result);
     return QSACheck(status, error) ? [[QSAPrayerObservances alloc] initWithNative:result] : nil;
 }
 - (NSNumber *)qiblaDirectionWithError:(NSError **)error {

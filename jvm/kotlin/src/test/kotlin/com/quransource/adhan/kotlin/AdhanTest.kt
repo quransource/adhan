@@ -27,6 +27,20 @@ class AdhanTest {
         assertEquals(58.48, qiblaDirection(40.7128, -74.006), 0.1)
     }
 
+    @Test
+    fun usesHorizonElevationForSunsetMaghribAndFixedIsha() {
+        val date = "2027-01-01"
+        val zone = "Asia/Karachi"
+        val elevation = HorizonElevation(0.0, 450.0)
+        val settings = PrayerCalculationMethod.UMM_AL_QURA.parameters(PrayerMadhab.HANAFI)
+        settings.elevationFromHorizon = elevation
+        val times = prayerTimes(24.8607, 67.0011, date, zone, settings)
+        val solar = solarMarkers(24.8607, 67.0011, date, zone, elevation)
+        assertEquals(1798808280L, times.maghrib.epochSecond)
+        assertEquals(solar.sunset, times.maghrib)
+        assertEquals(5400L, times.isha.epochSecond - times.maghrib.epochSecond)
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = ["/prayer-times.csv"], numLinesToSkip = 1)
     fun matchesReference(
@@ -61,6 +75,21 @@ class AdhanTest {
         }
         assertTrue(actual.zipWithNext().all { (earlier, later) -> earlier < later })
         assertEquals(date, times.dhuhr.atZone(ZoneId.of(zone)).toLocalDate().toString())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = ["/prayer-lookups.csv"], numLinesToSkip = 1)
+    fun sharedPrayerLookupBoundaries(name: String, anchor: String, offset: Long, current: String, next: String) {
+        val times = prayerTimes(24.8607, 67.0011, "2027-01-01", "Asia/Karachi", PrayerCalculationMethod.KARACHI)
+        val time = if (anchor == "sunrise") times.sunrise else times.timeForPrayer(PrayerName.valueOf(anchor.uppercase()))
+        val at = time.plusMillis(offset)
+        fun expectedEvent(prayer: String): PrayerEvent? {
+            if (prayer == "none") return null
+            val eventName = PrayerName.valueOf(prayer.uppercase())
+            return PrayerEvent(eventName, times.timeForPrayer(eventName))
+        }
+        assertEquals(expectedEvent(current), times.currentPrayer(at).orElse(null), name)
+        assertEquals(expectedEvent(next), times.nextPrayer(at).orElse(null), name)
     }
 
     @Test

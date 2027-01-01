@@ -10,12 +10,14 @@ mod calendar;
 mod observances;
 mod schedule;
 pub use calculation::{
-    CalculationParameters, HighLatitudeRule, PolarCircleResolution, Rounding, Shafaq,
+    CalculationParameters, HighLatitudeRule, HorizonElevation, PolarCircleResolution, Rounding,
+    Shafaq,
 };
 pub use calendar::{prayer_calendar, prayer_calendar_with_parameters};
 pub use observances::{
-    prayer_observances, prayer_observances_with_parameters, solar_markers, PrayerObservanceOptions,
-    PrayerObservances, PrayerWindow, SolarMarkers,
+    prayer_observances, prayer_observances_with_parameters, solar_markers,
+    solar_markers_with_elevation, PrayerObservanceOptions, PrayerObservances, PrayerWindow,
+    SolarMarkers,
 };
 pub use schedule::{qibla_direction, sunnah_times, NightPrayerTimes, PrayerEvent, PrayerName};
 

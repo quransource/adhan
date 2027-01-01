@@ -12,7 +12,8 @@ class PrayerObservancesTest {
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/observances.csv", numLinesToSkip = 1)
     void calculatesWindows(String name, double latitude, double longitude, String zone, String date,
-            String followingDate, int after, int before, long sunrise, long noon, long sunset) {
+            String followingDate, int after, int before, long sunrise, long noon, long sunset,
+            int duhaAvailable, int tahajjudAvailable) {
         var result = Adhan.prayerObservances(latitude, longitude, date, zone,
                 Adhan.Method.KARACHI.parameters(Adhan.Madhab.SHAFI), new PrayerObservanceOptions(after, before));
         var today = Adhan.prayerTimes(latitude, longitude, date, zone, Adhan.Method.KARACHI);
@@ -21,18 +22,27 @@ class PrayerObservancesTest {
         assertClose(solar.sunrise(), sunrise, name);
         assertClose(solar.solarNoon(), noon, name);
         assertClose(solar.sunset(), sunset, name);
-        assertEquals(solar.sunrise().plusSeconds(after * 60L), result.ishraq().orElseThrow());
-        assertEquals(result.ishraq().orElseThrow(), result.duha().orElseThrow().start());
-        assertEquals(solar.solarNoon().minusSeconds(before * 60L), result.duha().orElseThrow().end());
+        if (duhaAvailable == 1) {
+            assertEquals(solar.sunrise().plusSeconds(after * 60L), result.ishraq().orElseThrow());
+            assertEquals(result.ishraq().orElseThrow(), result.duha().orElseThrow().start());
+            assertEquals(solar.solarNoon().minusSeconds(before * 60L), result.duha().orElseThrow().end());
+        } else {
+            assertTrue(result.ishraq().isEmpty());
+            assertTrue(result.duha().isEmpty());
+        }
         assertEquals(new PrayerWindow(today.maghrib(), today.isha()), result.awwabinAfterMaghrib().orElseThrow());
-        assertEquals(new PrayerWindow(today.isha(), following.fajr()), result.tahajjud().orElseThrow());
-        assertEquals(result.tahajjud(), result.witr());
         assertEquals(following.fajr(), result.followingFajr());
         var night = Duration.between(solar.sunset(), following.fajr());
         assertEquals(solar.sunset().plus(night.dividedBy(2)), result.middleOfTheNight());
         assertEquals(solar.sunset().plus(night.multipliedBy(2).dividedBy(3)), result.lastThirdOfTheNight());
         var preferredStart = today.isha().isAfter(result.lastThirdOfTheNight()) ? today.isha() : result.lastThirdOfTheNight();
-        assertEquals(new PrayerWindow(preferredStart, following.fajr()), result.preferredTahajjud().orElseThrow());
+        if (tahajjudAvailable == 1) {
+            assertEquals(new PrayerWindow(today.isha(), following.fajr()), result.tahajjud().orElseThrow());
+            assertEquals(new PrayerWindow(preferredStart, following.fajr()), result.preferredTahajjud().orElseThrow());
+        } else {
+            assertTrue(result.tahajjud().isEmpty());
+            assertTrue(result.preferredTahajjud().isEmpty());
+        }
     }
 
     @Test

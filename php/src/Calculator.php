@@ -21,6 +21,7 @@ final readonly class Calculator
         Method $method = Method::MuslimWorldLeague,
         Madhab $madhab = Madhab::Hanafi,
         private ?CalculationParameters $parameters = null,
+        private HorizonElevation $elevationFromHorizon = new HorizonElevation(),
     ) {
         $ffi = Native::bindings();
         Native::text($timeZone);
@@ -41,14 +42,11 @@ final readonly class Calculator
         $ffi = Native::bindings();
         $result = $ffi->new('qsa_timetable');
         $date = Native::text($date);
-        if ($this->parameters === null) {
-            Native::check($ffi->qsa_prayer_times($this->location, $date, FFI::addr($result)));
-        } else {
-            $parameters = $this->parameters->toNative();
-            Native::check($ffi->qsa_prayer_times_with_parameters(
-                $this->location, $date, FFI::addr($parameters), FFI::addr($result),
-            ));
-        }
+        $parameters = $this->parameters?->toNative();
+        Native::check($ffi->qsa_prayer_times_with_elevation(
+            $this->location, $date, $parameters === null ? null : FFI::addr($parameters),
+            $this->elevationFromHorizon->toNative(), FFI::addr($result),
+        ));
         return PrayerTimes::fromNative($result);
     }
 
@@ -57,14 +55,11 @@ final readonly class Calculator
         $ffi = Native::bindings();
         $result = $ffi->new('qsa_dated_timetable');
         $instant = Native::milliseconds($at);
-        if ($this->parameters === null) {
-            Native::check($ffi->qsa_prayer_times_at($this->location, $instant, FFI::addr($result)));
-        } else {
-            $parameters = $this->parameters->toNative();
-            Native::check($ffi->qsa_prayer_times_at_with_parameters(
-                $this->location, $instant, FFI::addr($parameters), FFI::addr($result),
-            ));
-        }
+        $parameters = $this->parameters?->toNative();
+        Native::check($ffi->qsa_prayer_times_at_with_elevation(
+            $this->location, $instant, $parameters === null ? null : FFI::addr($parameters),
+            $this->elevationFromHorizon->toNative(), FFI::addr($result),
+        ));
         return DatedPrayerTimes::fromNative($result);
     }
 
@@ -72,19 +67,19 @@ final readonly class Calculator
     public function prayerCalendar(string $first, string $last): array
     {
         $ffi = Native::bindings();
-        $arguments = [$this->location, Native::text($first), Native::text($last)];
-        $calculate = 'qsa_prayer_calendar';
-        if ($this->parameters !== null) {
-            $parameters = $this->parameters->toNative();
-            $arguments[] = FFI::addr($parameters);
-            $calculate = 'qsa_prayer_calendar_with_parameters';
-        }
-
+        $parameters = $this->parameters?->toNative();
+        $arguments = [
+            $this->location, Native::text($first), Native::text($last),
+            $parameters === null ? null : FFI::addr($parameters),
+            $this->elevationFromHorizon->toNative(),
+        ];
         $count = $ffi->new('size_t');
-        Native::check($ffi->$calculate(...[...$arguments, null, 0, FFI::addr($count)]));
+        Native::check($ffi->qsa_prayer_calendar_with_elevation(...[...$arguments, null, 0, FFI::addr($count)]));
         $capacity = $count->cdata;
         $buffer = $ffi->new("qsa_dated_timetable[{$capacity}]");
-        Native::check($ffi->$calculate(...[...$arguments, FFI::addr($buffer[0]), $capacity, FFI::addr($count)]));
+        Native::check($ffi->qsa_prayer_calendar_with_elevation(
+            ...[...$arguments, FFI::addr($buffer[0]), $capacity, FFI::addr($count)],
+        ));
 
         $results = [];
         for ($i = 0; $i < $count->cdata; ++$i) {
@@ -97,7 +92,9 @@ final readonly class Calculator
     {
         $ffi = Native::bindings();
         $result = $ffi->new('qsa_solar_times');
-        Native::check($ffi->qsa_solar_markers($this->location, Native::text($date), FFI::addr($result)));
+        Native::check($ffi->qsa_solar_markers_with_elevation(
+            $this->location, Native::text($date), $this->elevationFromHorizon->toNative(), FFI::addr($result),
+        ));
         return SolarMarkers::fromNative($result);
     }
 
@@ -111,14 +108,11 @@ final readonly class Calculator
         $date = Native::text($date);
         $after = Native::minutes($minutesAfterSunrise);
         $before = Native::minutes($minutesBeforeSolarNoon);
-        if ($this->parameters === null) {
-            Native::check($ffi->qsa_prayer_observances($this->location, $date, $after, $before, FFI::addr($result)));
-        } else {
-            $parameters = $this->parameters->toNative();
-            Native::check($ffi->qsa_prayer_observances_with_parameters(
-                $this->location, $date, FFI::addr($parameters), $after, $before, FFI::addr($result),
-            ));
-        }
+        $parameters = $this->parameters?->toNative();
+        Native::check($ffi->qsa_prayer_observances_with_elevation(
+            $this->location, $date, $parameters === null ? null : FFI::addr($parameters),
+            $this->elevationFromHorizon->toNative(), $after, $before, FFI::addr($result),
+        ));
         return new PrayerObservances(
             SolarMarkers::fromNative($result->solar),
             PrayerWindow::fromNative($result->duha),

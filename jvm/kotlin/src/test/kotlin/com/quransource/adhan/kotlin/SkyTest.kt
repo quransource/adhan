@@ -5,6 +5,8 @@ import kotlin.math.abs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvFileSource
 
 class SkyTest {
     @Test
@@ -25,4 +27,15 @@ class SkyTest {
         assertEquals(MoonQuarterName.NEW_MOON, quarter.phase())
         assertTrue(abs(quarter.time().toEpochMilli() - 1799353505910L) < 2000)
     }
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = ["/moon-quarters.csv"], numLinesToSkip = 1)
+    fun sharedLunarQuarterReferences(name: String, afterMillis: Long, phase: String, expectedMillis: Long) {
+        val after = Instant.ofEpochMilli(afterMillis)
+        val actual = nextMoonQuarter(after)
+        val expected = MoonQuarterName.valueOf(phase.replace(Regex("([A-Z])"), "_$1").uppercase())
+        assertEquals(expected, actual.phase, name)
+        assertTrue(actual.time > after, name)
+        assertTrue(abs(actual.time.toEpochMilli() - expectedMillis) <= 2000, name)
+    }
+
 }

@@ -1,4 +1,4 @@
-#include "quransource_adhan.h"
+#include "fixtures.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -6,15 +6,6 @@
 #include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); exit(1); } } while (0)
-
-static FILE *open_fixture(const char *directory, const char *name) {
-    char path[4096];
-    const int length = snprintf(path, sizeof path, "%s/%s", directory, name);
-    CHECK(length > 0 && (size_t)length < sizeof path);
-    FILE *fixture = fopen(path, "r");
-    CHECK(fixture != NULL);
-    return fixture;
-}
 
 static void check_reference(const char *path) {
     FILE *fixture = open_fixture(path, "solar-reference.csv");
@@ -39,54 +30,82 @@ static void check_reference(const char *path) {
 }
 
 static void check_timetables(const char *directory, const char *file, int64_t tolerance, unsigned rows) {
-    static const char *const names[] = {
-        [QSA_MUSLIM_WORLD_LEAGUE] = "muslimWorldLeague", [QSA_EGYPTIAN] = "egyptian",
-        [QSA_KARACHI] = "karachi", [QSA_UMM_AL_QURA] = "ummAlQura", [QSA_DUBAI] = "dubai",
-        [QSA_MOONSIGHTING_COMMITTEE] = "moonsightingCommittee", [QSA_NORTH_AMERICA] = "northAmerica",
-        [QSA_KUWAIT] = "kuwait", [QSA_QATAR] = "qatar", [QSA_SINGAPORE] = "singapore",
-        [QSA_TEHRAN] = "tehran", [QSA_TURKEY] = "turkey",
-    };
-    FILE *fixture = open_fixture(directory, file);
-    char line[512], name[100], zone[100], date[11], method[100], madhab[20];
-    CHECK(fgets(line, sizeof line, fixture));
+    FILE *fixture = open_csv(directory, file);
+    timetable_fixture row;
     unsigned count = 0;
-    while (fgets(line, sizeof line, fixture)) {
-        double latitude, longitude;
-        long long expected[6];
-        CHECK(sscanf(line, "%99[^,],%lf,%lf,%10[^,],%99[^,],%99[^,],%19[^,],%lld,%lld,%lld,%lld,%lld,%lld",
-            name, &latitude, &longitude, date, zone, method, madhab, &expected[0], &expected[1], &expected[2],
-            &expected[3], &expected[4], &expected[5]) == 13);
-        int32_t preset = 0;
-        while (preset <= QSA_TURKEY && strcmp(method, names[preset]) != 0) ++preset;
-        CHECK(preset <= QSA_TURKEY);
-        CHECK(strcmp(madhab, "shafi") == 0 || strcmp(madhab, "hanafi") == 0);
-        const qsa_location location = {latitude, longitude, zone, preset,
-            strcmp(madhab, "shafi") == 0 ? QSA_SHAFI : QSA_HANAFI};
-        qsa_timetable times;
-        if (qsa_prayer_times(location, date, &times) != QSA_OK) {
-            fprintf(stderr, "No timetable for %s\n", name);
-            exit(1);
-        }
-        const int64_t actual[] = {times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha};
+    while (read_timetable(fixture, &row)) {
+        const qsa_location location = {row.latitude, row.longitude, row.zone, row.method, row.madhab};
+        qsa_timetable times, editable;
         qsa_parameters settings;
-        qsa_timetable editable;
-        CHECK(qsa_parameters_for_method(preset, location.madhab, &settings) == QSA_OK);
-        CHECK(qsa_prayer_times_with_parameters(location, date, &settings, &editable) == QSA_OK);
+        require_fixture(qsa_prayer_times(location, row.date, &times) == QSA_OK, row.name);
+        require_fixture(qsa_parameters_for_method(row.method, row.madhab, &settings) == QSA_OK, row.name);
+        require_fixture(qsa_prayer_times_with_parameters(location, row.date, &settings, &editable) == QSA_OK, row.name);
+        const int64_t actual[] = {times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha};
         const int64_t from_settings[] = {editable.fajr, editable.sunrise, editable.dhuhr,
             editable.asr, editable.maghrib, editable.isha};
-        for (size_t i = 0; i < 6; ++i) {
-            CHECK(actual[i] == from_settings[i]);
-            if (llabs(actual[i] - expected[i] * 1000) > tolerance) {
-                fprintf(stderr, "%s: %s event %zu expected %lld s, got %lld ms\n",
-                    file, name, i, expected[i], (long long)actual[i]);
-                exit(1);
-            }
-            if (i) CHECK(actual[i - 1] < actual[i]);
-        }
+        for (size_t i = 0; i < 6; ++i) require_fixture(actual[i] == from_settings[i], row.name);
+        check_timetable_reference(&row, actual, tolerance);
         ++count;
     }
     CHECK(!ferror(fixture) && count >= rows);
     CHECK(fclose(fixture) == 0);
+}
+
+static void check_horizon(const char *directory) {
+    FILE *fixture = open_fixture(directory, "horizon-elevation.csv");
+    char line[512], name[100], zone[100], date[11], method[100];
+    CHECK(fgets(line, sizeof line, fixture));
+    unsigned count = 0;
+    while (fgets(line, sizeof line, fixture)) {
+        double latitude, longitude;
+        qsa_horizon_elevation elevation;
+        long long expected[7];
+        CHECK(sscanf(line, "%99[^,],%lf,%lf,%10[^,],%99[^,],%99[^,],%lf,%lf,%lld,%lld,%lld,%lld,%lld,%lld,%lld",
+            name, &latitude, &longitude, date, zone, method, &elevation.sunrise_meters, &elevation.sunset_meters,
+            &expected[0], &expected[1], &expected[2], &expected[3], &expected[4], &expected[5], &expected[6]) == 15);
+        int32_t preset = QSA_KARACHI;
+        if (strcmp(method, "UmmAlQura") == 0) preset = QSA_UMM_AL_QURA;
+        else if (strcmp(method, "Tehran") == 0) preset = QSA_TEHRAN;
+        else CHECK(strcmp(method, "Karachi") == 0);
+        const qsa_location location = {latitude, longitude, zone, preset, QSA_HANAFI};
+        qsa_timetable times;
+        qsa_solar_times markers;
+        CHECK(qsa_prayer_times_with_elevation(location, date, NULL, elevation, &times) == QSA_OK);
+        CHECK(qsa_solar_markers_with_elevation(location, date, elevation, &markers) == QSA_OK);
+        const int64_t actual[] = {times.fajr, times.sunrise, times.dhuhr, times.asr, markers.sunset, times.maghrib, times.isha};
+        for (size_t i = 0; i < 7; ++i) {
+            if (actual[i] != expected[i] * 1000) {
+                fprintf(stderr, "%s: mismatched horizon fixture event %zu\n", name, i);
+                exit(1);
+            }
+        }
+        qsa_dated_timetable entry;
+        CHECK(qsa_prayer_times_at_with_elevation(location, times.dhuhr, NULL, elevation, &entry) == QSA_OK);
+        CHECK(entry.times.sunrise == times.sunrise);
+        size_t required;
+        CHECK(qsa_prayer_calendar_with_elevation(location, date, date, NULL, elevation, &entry, 1, &required) == QSA_OK);
+        CHECK(required == 1 && entry.times.maghrib == times.maghrib);
+        qsa_observances observances;
+        CHECK(qsa_prayer_observances_with_elevation(location, date, NULL, elevation, 20, 10, &observances) == QSA_OK);
+        CHECK(observances.solar.sunrise == markers.sunrise && observances.solar.sunset == markers.sunset);
+        ++count;
+    }
+    CHECK(!ferror(fixture) && count == 4);
+    CHECK(fclose(fixture) == 0);
+
+    qsa_timetable times;
+    const qsa_location polar = {69.6492, 18.9553, "Europe/Oslo", QSA_KARACHI, QSA_HANAFI};
+    CHECK(qsa_prayer_times_with_elevation(polar, "2026-06-21", NULL,
+        (qsa_horizon_elevation){NAN, 0}, &times) == QSA_INVALID_ARGUMENT);
+    qsa_parameters parameters;
+    CHECK(qsa_parameters_for_method(QSA_KARACHI, QSA_HANAFI, &parameters) == QSA_OK);
+    parameters.polar = QSA_NEAREST_LATITUDE;
+    CHECK(qsa_prayer_times_with_parameters(polar, "2026-06-21", &parameters, &times) == QSA_OK);
+    parameters.adjustments.fajr = (double)(times.sunrise - times.fajr) / 60000 - 5;
+    CHECK(qsa_prayer_times_with_parameters(polar, "2026-06-21", &parameters, &times) == QSA_OK);
+    CHECK(times.sunrise - times.fajr == 300000);
+    parameters.adjustments.fajr += 0.5;
+    CHECK(qsa_prayer_times_with_parameters(polar, "2026-06-21", &parameters, &times) == QSA_UNAVAILABLE);
 }
 
 static void check_date_at(qsa_location location, int64_t instant, qsa_date expected) {
@@ -130,6 +149,8 @@ static void check_time_zones(void) {
     const qsa_location polar = {69.6492, 18.9553, "Europe/Oslo", QSA_KARACHI, QSA_SHAFI};
     qsa_solar_times solar;
     CHECK(qsa_solar_markers(polar, "2026-05-17", &solar) == QSA_OK);
+    CHECK(qsa_prayer_times(polar, "2026-05-17", &following) == QSA_OK && following.maghrib == solar.sunset);
+    CHECK(qsa_prayer_times(polar, "2026-05-18", &following) == QSA_UNAVAILABLE);
     CHECK(qsa_prayer_times(polar, "2026-06-21", &following) == QSA_UNAVAILABLE);
 }
 
@@ -230,12 +251,98 @@ static void check_parameters(void) {
     CHECK(parameters.method == QSA_CUSTOM && parameters.adjustments.fajr == 0);
 }
 
+static void check_lookup_result(const qsa_timetable *times, int64_t at, int32_t direction,
+    int32_t expected, const char *name) {
+    qsa_prayer_event event;
+    const qsa_status status = qsa_prayer_lookup(times, at, direction, &event);
+    if (expected == FIXTURE_NO_PRAYER) {
+        require_fixture(status == QSA_NO_PRAYER, name);
+    } else {
+        int64_t time;
+        require_fixture(qsa_time_for_prayer(times, expected, &time) == QSA_OK, name);
+        require_fixture(status == QSA_OK && event.prayer == expected && event.time == time, name);
+    }
+}
+
+static void check_shared_contracts(const char *directory) {
+    const qsa_location location = {24.8607, 67.0011, "Asia/Karachi", QSA_KARACHI, QSA_HANAFI};
+    qsa_timetable times;
+    CHECK(qsa_prayer_times(location, "2027-01-01", &times) == QSA_OK);
+    FILE *lookups = open_csv(directory, "prayer-lookups.csv");
+    lookup_fixture lookup;
+    while (read_lookup(lookups, &lookup)) {
+        int64_t time;
+        require_fixture(qsa_time_for_prayer(&times, lookup.anchor, &time) == QSA_OK, lookup.name);
+        check_lookup_result(&times, time + lookup.offset, QSA_CURRENT_PRAYER, lookup.current, lookup.name);
+        check_lookup_result(&times, time + lookup.offset, QSA_NEXT_PRAYER, lookup.next, lookup.name);
+    }
+    CHECK(!ferror(lookups));
+    CHECK(fclose(lookups) == 0);
+
+    FILE *quarters = open_csv(directory, "moon-quarters.csv");
+    quarter_fixture row;
+    while (read_quarter(quarters, &row)) {
+        qsa_moon_quarter event;
+        require_fixture(qsa_next_moon_quarter(row.after, &event) == QSA_OK, row.name);
+        require_fixture(event.phase == row.phase && event.time > row.after
+            && llabs(event.time - row.time) <= 2000, row.name);
+    }
+    CHECK(!ferror(quarters));
+    CHECK(fclose(quarters) == 0);
+}
+
+static void check_shared_observances(const char *directory) {
+    FILE *fixture = open_csv(directory, "observances.csv");
+    observance_fixture row;
+    while (read_observance(fixture, &row)) {
+        const qsa_location location = {row.latitude, row.longitude, row.zone, QSA_KARACHI, QSA_HANAFI};
+        qsa_observances windows;
+        qsa_solar_times solar;
+        qsa_timetable times, following;
+        require_fixture(qsa_prayer_observances(location, row.date, row.after, row.before, &windows) == QSA_OK, row.name);
+        require_fixture(qsa_solar_markers(location, row.date, &solar) == QSA_OK, row.name);
+        require_fixture(qsa_prayer_times(location, row.date, &times) == QSA_OK, row.name);
+        require_fixture(qsa_prayer_times(location, row.following_date, &following) == QSA_OK, row.name);
+        require_fixture(llabs(windows.solar.sunrise - row.sunrise * 1000) <= 60000
+            && llabs(windows.solar.solar_noon - row.noon * 1000) <= 60000
+            && llabs(windows.solar.sunset - row.sunset * 1000) <= 60000, row.name);
+        require_fixture(windows.solar.sunrise == solar.sunrise && windows.solar.solar_noon == solar.solar_noon
+            && windows.solar.sunset == solar.sunset, row.name);
+        require_fixture(windows.duha.available == row.duha_available, row.name);
+        if (row.duha_available) {
+            require_fixture(windows.duha.start == solar.sunrise + row.after * INT64_C(60000)
+                && windows.duha.end == solar.solar_noon - row.before * INT64_C(60000), row.name);
+        }
+        const int64_t awwabin_start = times.maghrib > solar.sunset ? times.maghrib : solar.sunset;
+        require_fixture(windows.awwabin_after_maghrib.available && windows.awwabin_after_maghrib.start == awwabin_start
+            && windows.awwabin_after_maghrib.end == times.isha, row.name);
+        require_fixture(windows.following_fajr == following.fajr, row.name);
+        const int64_t night = following.fajr - windows.solar.sunset;
+        require_fixture(windows.middle_of_the_night == windows.solar.sunset + night / 2
+            && windows.last_third_of_the_night == windows.solar.sunset + night * 2 / 3, row.name);
+        const int64_t preferred_start = times.isha > windows.last_third_of_the_night
+            ? times.isha : windows.last_third_of_the_night;
+        require_fixture(windows.tahajjud.available == row.tahajjud_available
+            && windows.preferred_tahajjud.available == row.tahajjud_available, row.name);
+        if (row.tahajjud_available) {
+            require_fixture(windows.tahajjud.start == times.isha && windows.tahajjud.end == following.fajr, row.name);
+            require_fixture(windows.preferred_tahajjud.start == preferred_start
+                && windows.preferred_tahajjud.end == following.fajr, row.name);
+        }
+    }
+    CHECK(!ferror(fixture));
+    CHECK(fclose(fixture) == 0);
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     CHECK(qsa_abi_version() == QSA_ABI_VERSION);
     check_reference(argv[1]);
+    check_shared_contracts(argv[1]);
+    check_shared_observances(argv[1]);
     check_timetables(argv[1], "prayer-times.csv", 60000, 28);
-    check_timetables(argv[1], "preset-timetables.csv", 0, 24);
+    check_timetables(argv[1], "preset-timetables.csv", 0, 25);
+    check_horizon(argv[1]);
     check_time_zones();
     check_invalid_inputs();
     check_astronomy();

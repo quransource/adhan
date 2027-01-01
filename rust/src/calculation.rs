@@ -53,6 +53,22 @@ pub enum Shafaq {
     Abyad,
 }
 
+/// Height above the eastern and western horizons, in meters.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct HorizonElevation {
+    pub sunrise_meters: f64,
+    pub sunset_meters: f64,
+}
+
+impl HorizonElevation {
+    pub const fn uniform(meters: f64) -> Self {
+        Self {
+            sunrise_meters: meters,
+            sunset_meters: meters,
+        }
+    }
+}
+
 /// Editable angles in degrees and adjustments in minutes.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct CalculationParameters {
@@ -66,6 +82,7 @@ pub struct CalculationParameters {
     pub rounding: Rounding,
     pub shafaq: Shafaq,
     pub polar_circle_resolution: PolarCircleResolution,
+    pub elevation_from_horizon: HorizonElevation,
     pub fajr_minutes: f64,
     pub sunrise_minutes: f64,
     pub dhuhr_minutes: f64,
@@ -137,6 +154,9 @@ struct SolarSettings {
     maghrib_angle: f64,
     isha_interval: f64,
     adjustments: [f64; 6],
+    custom_adjustments: [f64; 6],
+    sunrise_elevation: f64,
+    sunset_elevation: f64,
     shadow: i32,
     high_latitude: i32,
     polar: i32,
@@ -147,7 +167,14 @@ struct SolarSettings {
 
 unsafe extern "C" {
     fn qsa_engine_preset(method: i32, out: *mut SolarSettings) -> i32;
-    fn qsa_engine_markers(epoch_day: i32, latitude: f64, longitude: f64, times: *mut i64) -> i32;
+    fn qsa_engine_markers(
+        epoch_day: i32,
+        latitude: f64,
+        longitude: f64,
+        sunrise_elevation: f64,
+        sunset_elevation: f64,
+        times: *mut i64,
+    ) -> i32;
     fn qsa_engine_bearing(latitude: f64, longitude: f64) -> f64;
     fn qsa_engine_calculate(
         epoch_day: i32,
@@ -171,7 +198,7 @@ pub(crate) fn calculate(
     if solstice > date {
         solstice = NaiveDate::from_ymd_opt(date.year() - 1, month, day)?;
     }
-    let mut adjustments = [
+    let custom_adjustments = [
         parameters.fajr_minutes,
         parameters.sunrise_minutes,
         parameters.dhuhr_minutes,
@@ -179,15 +206,15 @@ pub(crate) fn calculate(
         parameters.maghrib_minutes,
         parameters.isha_minutes,
     ];
-    for (offset, method) in adjustments.iter_mut().zip(parameters.method_minutes) {
-        *offset += method;
-    }
     let settings = SolarSettings {
         fajr_angle: parameters.fajr_angle,
         isha_angle: parameters.isha_angle,
         maghrib_angle: parameters.maghrib_angle,
         isha_interval: parameters.isha_interval,
-        adjustments,
+        adjustments: parameters.method_minutes,
+        custom_adjustments,
+        sunrise_elevation: parameters.elevation_from_horizon.sunrise_meters,
+        sunset_elevation: parameters.elevation_from_horizon.sunset_meters,
         shadow: if parameters.madhab == Madhab::Hanafi {
             2
         } else {
@@ -230,12 +257,25 @@ fn day_number(date: NaiveDate) -> i32 {
     date.num_days_from_ce() - 719_163
 }
 
-pub(crate) fn markers(date: NaiveDate, latitude: f64, longitude: f64) -> Option<SolarMarkers> {
+pub(crate) fn markers(
+    date: NaiveDate,
+    latitude: f64,
+    longitude: f64,
+    elevation: HorizonElevation,
+) -> Option<SolarMarkers> {
     let midnight = date.and_hms_opt(0, 0, 0)?.and_utc();
     let mut times = [0; 3];
     // The native solver writes at most three signed 64-bit offsets to this array.
-    let status =
-        unsafe { qsa_engine_markers(day_number(date), latitude, longitude, times.as_mut_ptr()) };
+    let status = unsafe {
+        qsa_engine_markers(
+            day_number(date),
+            latitude,
+            longitude,
+            elevation.sunrise_meters,
+            elevation.sunset_meters,
+            times.as_mut_ptr(),
+        )
+    };
     (status == 1).then(|| SolarMarkers {
         sunrise: midnight + Duration::seconds(times[0]),
         solar_noon: midnight + Duration::seconds(times[1]),

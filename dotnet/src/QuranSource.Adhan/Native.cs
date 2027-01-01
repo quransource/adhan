@@ -52,28 +52,6 @@ internal static partial class Native
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial nint StatusMessage(Status status);
 
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_times", StringMarshalling = StringMarshalling.Utf8)]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerTimes(Location location, string date, out Table result);
-
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_times_at")]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerTimesAt(Location location, long instant, out Dated result);
-
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_calendar", StringMarshalling = StringMarshalling.Utf8)]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static unsafe partial Status Calendar(Location location, string first, string last, Dated* entries,
-        nuint capacity, out nuint required);
-
-    [LibraryImport(Library, EntryPoint = "qsa_solar_markers", StringMarshalling = StringMarshalling.Utf8)]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status SolarMarkers(Location location, string date, out Solar result);
-
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_observances", StringMarshalling = StringMarshalling.Utf8)]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerObservances(Location location, string date, uint after, uint before,
-        out Observances result);
-
     [LibraryImport(Library, EntryPoint = "qsa_qibla_direction")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial Status Qibla(double latitude, double longitude, out double bearing);

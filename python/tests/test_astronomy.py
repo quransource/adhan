@@ -1,5 +1,8 @@
+import csv
+import re
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from quransource_adhan import Calculator, CalculationError, CalculationParameters, HighLatitudeRule, Method, Prayer
 from quransource_adhan.astronomy import (
@@ -24,6 +27,20 @@ class AstronomyTests(unittest.TestCase):
         self.assertIsNone(sun_times(SkyObserver(78.22, 15.64), "2027-06-21", "Arctic/Longyearbyen").sunrise)
         with self.assertRaises(CalculationError):
             moon_times(observer, "2011-12-30", "Pacific/Apia")
+
+    def test_shared_lunar_quarter_references(self):
+        fixture = Path(__file__).resolve().parents[2] / "test-fixtures" / "moon-quarters.csv"
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        with fixture.open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file):
+                with self.subTest(case=row["name"]):
+                    after = epoch + timedelta(milliseconds=int(row["afterMillis"]))
+                    expected = epoch + timedelta(milliseconds=int(row["timeMillis"]))
+                    phase = re.sub(r"([A-Z])", r"_\1", row["phase"]).upper()
+                    actual = next_moon_quarter(after)
+                    self.assertEqual(actual.phase, MoonQuarterName[phase])
+                    self.assertGreater(actual.time, after)
+                    self.assertLessEqual(abs(actual.time - expected), timedelta(seconds=2))
 
     def test_editable_settings_through_every_schedule_entry_point(self):
         location = (24.8607, 67.0011, "Asia/Karachi")

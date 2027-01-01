@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { CalculationMethod, HighLatitudeRule, PolarCircleResolution, Rounding, prayerTimes, solarMarkers } from "../dist/index.js";
+import { CalculationMethod, HighLatitudeRule, PolarCircleResolution, Rounding, prayerObservances, prayerTimes, solarMarkers } from "../dist/index.js";
 import { astronomyEngine, sunTimes } from "../dist/astronomy.js";
 
 const { Body, Equator, Observer, SearchAltitude } = astronomyEngine;
@@ -35,11 +36,12 @@ for (const [latitude, longitude, timeZone, date] of cases) {
 
 const polar = { latitude: 69.6492, longitude: 18.9553, timeZone: "Europe/Oslo" };
 
-test("returns solar markers on the last day before the following sunrise disappears", () => {
+test("uses tomorrow’s sunrise even if tomorrow has no sunset", () => {
   const location = { ...polar, date: "2026-05-17" };
   const { sunrise, solarNoon, sunset } = solarMarkers(location);
   assert.ok(sunrise < solarNoon && solarNoon < sunset);
-  assert.throws(() => prayerTimes({ ...location, method: "karachi" }), RangeError);
+  assert.deepEqual(prayerTimes({ ...location, method: "karachi" }).maghrib, sunset);
+  assert.throws(() => prayerTimes({ ...location, date: "2026-05-18", method: "karachi" }), RangeError);
 });
 
 test("nearest-date and nearest-latitude polar fallback independently produce ordered events", () => {
@@ -74,4 +76,33 @@ test("custom angle Maghrib anchors interval-based Isha", () => {
   const times = prayerTimes({ ...location, parameters });
   assert.ok(times.maghrib > solarMarkers(location).sunset);
   assert.equal(times.isha - times.maghrib, 90 * 60000);
+});
+
+test("checks the horizon fixtures through the timetable and solar-marker APIs", () => {
+  const fixture = readFileSync(new URL("../../test-fixtures/horizon-elevation.csv", import.meta.url), "utf8");
+  for (const row of fixture.trimEnd().split("\n").slice(1)) {
+    const [name, lat, lon, date, timeZone, method, sunrise, sunset, ...expected] = row.split(",");
+    const parameters = CalculationMethod[method]();
+    parameters.elevationFromHorizon = { sunrise: Number(sunrise), sunset: Number(sunset) };
+    const options = { latitude: Number(lat), longitude: Number(lon), date, timeZone, parameters };
+    const times = prayerTimes(options);
+    const markers = solarMarkers({ ...options, elevationFromHorizon: parameters.elevationFromHorizon });
+    const events = [times.fajr, times.sunrise, times.dhuhr, times.asr, markers.sunset, times.maghrib, times.isha];
+    assert.deepEqual(events.map(value => value.getTime() / 1000), expected.map(Number), name);
+    assert.equal(prayerObservances(options).sunset.getTime(), markers.sunset.getTime(), name);
+  }
+});
+
+test("applies custom offsets after rounding and rejects a gap below five minutes without polar substitution", () => {
+  const parameters = CalculationMethod.Karachi();
+  parameters.polarCircleResolution = PolarCircleResolution.AqrabBalad;
+  const options = { ...polar, date: "2026-06-21", parameters };
+  const baseline = prayerTimes(options);
+  const gap = (baseline.sunrise - baseline.fajr) / 60_000;
+  parameters.adjustments.fajr = gap - 5;
+  assert.equal(prayerTimes(options).fajr.getTime(), baseline.sunrise.getTime() - 300_000);
+  parameters.adjustments.fajr += 0.5;
+  assert.throws(() => prayerTimes(options), RangeError);
+  parameters.adjustments.fajr = -0.5;
+  assert.equal(prayerTimes(options).fajr.getTime(), baseline.fajr.getTime() - 30_000);
 });

@@ -28,3 +28,17 @@ test("bearing and high-latitude compatibility helpers retain their units", () =>
   settings.highLatitudeRule = HighLatitudeRule.TwilightAngle;
   assert.deepEqual(settings.nightPortions(), { fajr: 0.3, isha: 0.3 });
 });
+
+test("uses the supplied offset to select the legacy solar day near the Date Line", () => {
+  const settings = CalculationMethod.Karachi();
+  const date = new Date(2027, 0, 1);
+  const times = new PrayerTimes(new Coordinates(-21.1368, -175.2011, 13), date, settings);
+  assert.ok(times.isValid);
+  assert.equal(times.dhuhr.toISOString(), "2026-12-31T23:45:00.000Z");
+  assert.ok(new SunnahTimes(times).isValid);
+  settings.adjustments.fajr = 1440;
+  const invalid = new PrayerTimes(new Coordinates(-21.1368, -175.2011, 13), date, settings);
+  assert.equal(invalid.isValid, false);
+  assert.equal(invalid.nextPrayer(date), Prayer.None);
+  assert.equal(new SunnahTimes(invalid).isValid, false);
+});

@@ -24,3 +24,5 @@ export type {
   SolarMarkerOptions,
   SolarMarkers,
 } from "./types.js";
+
+export type { ElevationFromHorizon } from "./calculation-parameters.js";

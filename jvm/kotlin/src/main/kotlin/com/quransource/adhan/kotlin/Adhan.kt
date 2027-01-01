@@ -5,6 +5,7 @@ import java.time.Instant
 
 typealias PrayerCalculationMethod = Adhan.Method
 typealias PrayerCalculationParameters = com.quransource.adhan.CalculationParameters
+typealias HorizonElevation = com.quransource.adhan.CalculationParameters.HorizonElevation
 typealias HighLatitudeRule = com.quransource.adhan.CalculationParameters.HighLatitudeRule
 typealias PrayerMadhab = Adhan.Madhab
 typealias DailyPrayerTimes = com.quransource.adhan.DailyPrayerTimes
@@ -81,6 +82,11 @@ fun sunnahTimes(today: DailyPrayerTimes, followingDay: DailyPrayerTimes): NightP
 /** Calculates sunrise, solar transit, and sunset without prayer-method offsets. */
 fun solarMarkers(latitude: Double, longitude: Double, date: String, timeZone: String): SolarMarkers =
     Adhan.solarMarkers(latitude, longitude, date, timeZone)
+
+/** Calculates solar markers at the supplied eastern and western horizon heights. */
+fun solarMarkers(
+    latitude: Double, longitude: Double, date: String, timeZone: String, elevationFromHorizon: HorizonElevation,
+): SolarMarkers = Adhan.solarMarkers(latitude, longitude, date, timeZone, elevationFromHorizon)
 
 /** Calculates the date's solar times and voluntary prayer windows. */
 fun prayerObservances(

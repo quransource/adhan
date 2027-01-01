@@ -26,6 +26,21 @@ public final class CalculationParameters {
     public enum Rounding { NEAREST, UP, NONE }
     public enum Shafaq { GENERAL, AHMER, ABYAD }
 
+    /** Height above the eastern and western horizons in meters. */
+    public record HorizonElevation(double sunriseMeters, double sunsetMeters) {
+        public static final HorizonElevation LEVEL = new HorizonElevation(0);
+
+        public HorizonElevation(double meters) {
+            this(meters, meters);
+        }
+
+        public HorizonElevation {
+            if (!Double.isFinite(sunriseMeters) || !Double.isFinite(sunsetMeters)) {
+                throw new IllegalArgumentException("Horizon elevations must be finite.");
+            }
+        }
+    }
+
     /** Offsets in whole minutes, applied after the astronomical calculation. */
     public static final class Adjustments {
         public int fajr;
@@ -50,6 +65,7 @@ public final class CalculationParameters {
     public PolarCircleResolution polarCircleResolution = PolarCircleResolution.UNRESOLVED;
     public Rounding rounding = Rounding.NEAREST;
     public Shafaq shafaq = Shafaq.GENERAL;
+    public HorizonElevation elevationFromHorizon = HorizonElevation.LEVEL;
     public final Adjustments adjustments = new Adjustments();
     public final Adjustments methodAdjustments = new Adjustments();
 

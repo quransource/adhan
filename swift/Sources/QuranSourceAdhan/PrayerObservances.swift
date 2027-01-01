@@ -40,7 +40,6 @@ public struct PrayerObservances: Sendable {
     public let awwabinAfterMaghrib: PrayerWindow?
     public let tahajjud: PrayerWindow?
     public let preferredTahajjud: PrayerWindow?
-    public var witr: PrayerWindow? { tahajjud }
     public let middleOfTheNight: Date
     public let lastThirdOfTheNight: Date
     public let followingFajr: Date
@@ -50,6 +49,13 @@ public struct PrayerObservances: Sendable {
 public func solarMarkers(
     latitude: Double, longitude: Double, date: String, timeZone: String
 ) throws -> SolarMarkers {
+    try solarMarkers(latitude: latitude, longitude: longitude, date: date, timeZone: timeZone,
+                     elevationFromHorizon: .init())
+}
+
+public func solarMarkers(
+    latitude: Double, longitude: Double, date: String, timeZone: String, elevationFromHorizon: HorizonElevation
+) throws -> SolarMarkers {
     try validateCoordinates(latitude: latitude, longitude: longitude)
     let calendar = try PrayerCalendar(timeZone: timeZone)
     let requested = try calendar.civilDate(date)
@@ -57,7 +63,8 @@ public func solarMarkers(
     guard let base = utc.date(from: requested) else { throw PrayerTimeError.invalidDate }
     for offset in [0, -1, 1] {
         if let seed = utc.addingDays(offset, to: base),
-           let markers = calculateMarkers(seed: seed, latitude: latitude, longitude: longitude),
+           let markers = calculateMarkers(seed: seed, latitude: latitude, longitude: longitude,
+                                          elevation: elevationFromHorizon),
            calendar.components(of: markers.solarNoon) == requested {
             return markers
         }
@@ -83,7 +90,8 @@ public func prayerObservances(
     }
     let today = try prayerTimes(latitude: latitude, longitude: longitude, date: date,
                                 timeZone: timeZone, parameters: parameters)
-    let solar = try solarMarkers(latitude: latitude, longitude: longitude, date: date, timeZone: timeZone)
+    let solar = try solarMarkers(latitude: latitude, longitude: longitude, date: date, timeZone: timeZone,
+                                 elevationFromHorizon: parameters.elevationFromHorizon)
     let calendar = try PrayerCalendar(timeZone: timeZone)
     guard let nextNoon = calendar.addingDays(1, to: solar.solarNoon) else {
         throw PrayerTimeError.invalidDate

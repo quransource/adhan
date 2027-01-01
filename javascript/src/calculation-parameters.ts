@@ -4,6 +4,17 @@ type Value<T> = T[keyof T];
 const adjustments = () => ({ fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 });
 export type PrayerAdjustments = ReturnType<typeof adjustments>;
 
+/** Height in meters above both horizons or separate eastern and western heights. */
+export type ElevationFromHorizon = number | { sunrise: number; sunset: number };
+
+export function horizonElevations(value: ElevationFromHorizon = 0): { sunrise: number; sunset: number } {
+  const { sunrise, sunset } = typeof value === "number" ? { sunrise: value, sunset: value } : value;
+  if (!Number.isFinite(sunrise) || !Number.isFinite(sunset)) {
+    throw new RangeError("Horizon elevations must be finite.");
+  }
+  return { sunrise: Math.max(0, sunrise), sunset: Math.max(0, sunset) };
+}
+
 export const Madhab = { Shafi: "shafi", Hanafi: "hanafi" } as const;
 export const Rounding = { Nearest: "nearest", Up: "up", None: "none" } as const;
 export const Shafaq = { General: "general", Ahmer: "ahmer", Abyad: "abyad" } as const;
@@ -20,7 +31,7 @@ export const HighLatitudeRule = {
 
 /** Coordinates in decimal degrees. North and east are positive. */
 export class Coordinates {
-  constructor(public latitude: number, public longitude: number) {}
+  constructor(public latitude: number, public longitude: number, public utcOffset?: number) {}
 }
 
 type Preset = keyof typeof presets;
@@ -33,6 +44,7 @@ export class CalculationParameters {
   polarCircleResolution: Value<typeof PolarCircleResolution> = PolarCircleResolution.Unresolved;
   highLatitudeRule: Exclude<Value<typeof HighLatitudeRule>, typeof HighLatitudeRule.recommended>
     = HighLatitudeRule.MiddleOfTheNight;
+  elevationFromHorizon: ElevationFromHorizon = 0;
   adjustments = adjustments();
   methodAdjustments = adjustments();
 

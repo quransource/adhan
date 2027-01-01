@@ -3,7 +3,10 @@ package com.quransource.adhan;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 class SkyTest {
     @Test
@@ -29,6 +32,17 @@ class SkyTest {
         var quarter = Sky.nextMoonQuarter(at);
         assertEquals(Sky.MoonQuarterName.NEW_MOON, quarter.phase());
         assertTrue(Math.abs(quarter.time().toEpochMilli() - 1799353505910L) < 2000);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/moon-quarters.csv", numLinesToSkip = 1)
+    void sharedLunarQuarterReferences(String name, long afterMillis, String phase, long expectedMillis) {
+        var after = Instant.ofEpochMilli(afterMillis);
+        var actual = Sky.nextMoonQuarter(after);
+        var expected = Sky.MoonQuarterName.valueOf(phase.replaceAll("([A-Z])", "_$1").toUpperCase(Locale.ROOT));
+        assertEquals(expected, actual.phase(), name);
+        assertTrue(actual.time().isAfter(after), name);
+        assertTrue(Math.abs(actual.time().toEpochMilli() - expectedMillis) <= 2000, name);
     }
 
     @Test

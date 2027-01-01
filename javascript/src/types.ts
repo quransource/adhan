@@ -1,4 +1,4 @@
-import type { CalculationParameters } from "./calculation-parameters.js";
+import type { CalculationParameters, ElevationFromHorizon } from "./calculation-parameters.js";
 
 /** The supported prayer calculation presets. */
 export type PrayerCalculationMethod =
@@ -61,7 +61,9 @@ export type NightPrayerTimes = Readonly<{
 }>;
 
 /** Solar reference times on the location's civil date. */
-export type SolarMarkerOptions = PrayerLocation & Pick<PrayerTimeOptions, "date">;
+export type SolarMarkerOptions = PrayerLocation & Pick<PrayerTimeOptions, "date"> & {
+  elevationFromHorizon?: ElevationFromHorizon;
+};
 
 export type SolarMarkers = Readonly<{ sunrise: Date; solarNoon: Date; sunset: Date }>;
 
@@ -82,6 +84,5 @@ export type PrayerObservances = SolarMarkers & NightPrayerTimes & Readonly<{
   awwabinAfterMaghrib: PrayerWindow | null;
   tahajjud: PrayerWindow | null;
   preferredTahajjud: PrayerWindow | null;
-  witr: PrayerWindow | null;
   followingFajr: Date;
 }>;

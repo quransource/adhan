@@ -2,7 +2,7 @@
 
 QuranSource Adhan is an MIT-licensed library for calculating Islamic prayer times. Give it coordinates, a local calendar date, a time zone, and a calculation method. It returns Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha as absolute times you can display in the location’s time zone.
 
-The prayer calculation code lives in this repository. The C, Swift, and Rust packages share a solar solver written in C. Java and Kotlin share a JVM implementation, and the npm package implements the equations in TypeScript.
+The C library, Swift, Rust, and the native bindings share a C solar solver. Kotlin delegates to Java. The Java and TypeScript solvers use the same preset definitions and reference cases.
 
 ## Choose your package
 
@@ -31,13 +31,6 @@ Clone the repository once. Each package lives in its own directory in this check
 ```sh
 git clone https://github.com/quransource/adhan.git
 cd adhan
-```
-
-To update an existing checkout of the main repository, save or commit any local work first, then run these commands from the checkout. If you installed a package from an archive or a local registry, rebuild and reinstall it after pulling to use the new code.
-
-```sh
-git switch main
-git pull --ff-only origin main
 ```
 
 ## Install a package
@@ -123,7 +116,9 @@ Pip builds and installs a wheel for your platform. Use `from quransource_adhan i
 
 ### PHP
 
-Use 64-bit PHP 8.2 or later with FFI and Composer 2. Build the shared C library, then add `/path/to/adhan/php` as a Composer path repository in your app and require `quransource/adhan`. [PHP installation and examples](php/README.md)
+Use 64-bit PHP 8.2 or later with FFI and Composer 2. [Build and install the C library](php/README.md#install), add `/path/to/adhan/php` as a Composer path repository in your app, then install its dependencies. Set `QURANSOURCE_ADHAN_LIBRARY` to the installed library’s absolute path.
+
+Load your app’s `vendor/autoload.php` and use `QuranSource\Adhan\Calculator`. For a CLI script, run `php -d ffi.enable=true example.php`. [PHP guide](php/README.md)
 
 ### C# and .NET
 
@@ -146,9 +141,9 @@ The package includes the native library for the operating system and architectur
 Use CMake 3.22 or later and a C11 compiler for C. The optional wrappers also require a C++20 compiler or the macOS Objective-C toolchain. The default build includes C++20 and builds the Objective-C wrapper on macOS. For a C-only build, add `-DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF` to the configure command.
 
 ```sh
-cmake -S c -B c/build -DCMAKE_BUILD_TYPE=Release
-cmake --build c/build --config Release
-cmake --install c/build --config Release --prefix "/path/to/adhan/artifacts/native"
+cmake -S c -B artifacts/build/native -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build artifacts/build/native --config Release
+cmake --install artifacts/build/native --config Release --prefix "/path/to/adhan/artifacts/install/native"
 ```
 
 Set `CMAKE_PREFIX_PATH` to the install directory when configuring your app. In your app’s `CMakeLists.txt`, use the component and target for your language. This example assumes your executable target is called `my_app`.
@@ -174,9 +169,9 @@ See the [API reference](docs/api.md) for inputs, outputs, date handling, and pla
 | --- | --- |
 | Daily prayer times, Qibla bearing, current and next prayer, and Sunnah night times | All packages |
 | Named methods | 12 presets across all packages |
-| Editable calculation parameters | All packages |
+| Editable calculation parameters, including separate heights above the sunrise and sunset horizons | [All packages](docs/api.md#height-above-the-horizon) |
 | Calculate the prayer location's timetable from an absolute instant | All packages |
-| Sunrise, solar noon, sunset, Ishraq, Duha, evening Awwabin, Tahajjud, and Witr windows | [Voluntary prayer guide](docs/voluntary-prayers.md) for all packages |
+| Sunrise, solar noon, sunset, Ishraq, Duha, evening Awwabin, and Tahajjud windows | [Voluntary prayer guide](docs/voluntary-prayers.md) for all packages |
 | Prayer calendars over an inclusive date range | All packages |
 | Sunrise, sunset, solar transit, three kinds of twilight, Moon rise and set, phases, illumination, and sky positions | [Astronomy APIs by package](docs/api.md#astronomy) |
 
@@ -220,67 +215,39 @@ These are calculated prayer times. A mosque’s congregation schedule depends on
 
 | Path | Contents |
 | --- | --- |
-| [swift](swift) | Swift library and tests, with the SwiftPM manifest at the repository root |
-| [javascript](javascript) | npm package source, declarations build, and tests |
-| [jvm](jvm) | One Gradle build with [Java](jvm/java) and [Kotlin/JVM](jvm/kotlin) packages |
-| [rust](rust) | Cargo library and integration tests |
-| [c](c) | C11 prayer library, bundled time-zone data, tests, and CMake build |
-| [cpp](cpp) · [objective-c](objective-c) | C++ and macOS Foundation wrappers |
-| [python](python) · [php](php) · [dotnet](dotnet) | Python wheel, PHP/Composer package, and .NET/NuGet package |
-| [test-fixtures](test-fixtures) | Shared regression timetables |
-| [docs](docs) | API reference, voluntary prayer guide, and architecture diagrams |
-| [AGENTS.md](AGENTS.md) | Contributor guide and verification commands |
+| [javascript/](javascript) · [jvm/](jvm) | npm package and shared Java/Kotlin Gradle build |
+| [swift/](swift) · [rust/](rust) · [c/](c) | Swift and Rust packages, C library and ABI, and the [shared C solver](rust/engine) |
+| [cpp/](cpp) · [objective-c/](objective-c) | C++ and Apple Foundation interfaces |
+| [python/](python) · [php/](php) · [dotnet/](dotnet) | Wheel, Composer, and NuGet bindings |
+| [test-fixtures/](test-fixtures) · [tools/](tools) | Shared reference data, preset generator, and fixture checks |
+| [docs/](docs) · [.github/workflows/](.github/workflows) | API and development guides, and CI |
 
-## Development
+`Package.swift` is at the repository root. Package tests live alongside their package’s source. The [development guide](docs/development.md) describes toolchain requirements, build directories, and installed-package tests.
 
-Run these commands from the repository root.
+## Run the tests
 
-| Package | Requirements | Test commands |
-| --- | --- | --- |
-| JavaScript | Node.js 22 or later | `npm --prefix javascript ci` then `npm --prefix javascript test` |
-| Swift | Swift 6 or later | `swift test` |
-| Java and Kotlin | JDK 17 | `./jvm/gradlew -p jvm :java:test :kotlin:test` |
-| Rust | Rust 1.88 or later and a C compiler | `cargo test --locked --manifest-path rust/Cargo.toml` |
-| C, C++, and Objective-C | CMake 3.22+ and target platform compilers | `cmake -S c -B c/build`, `cmake --build c/build`, `ctest --test-dir c/build` |
-| Python | Python 3.10+, CMake 3.22+, and a C11 compiler | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
-| PHP | 64-bit PHP 8.2+, FFI, Composer 2, CMake 3.22+, and a C11 compiler | [Build the C library and run the PHP suite](php/README.md#test) |
-| C# / .NET | .NET 8 SDK, CMake 3.22+, and a C11 compiler | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
+Run these from the repository root.
 
-The [shared timetable fixtures](test-fixtures/prayer-times.csv) cover Karachi, Muslim World League, and North America, plus both Asr conventions, leap day, daylight-saving transitions, high latitudes, and both sides of the International Date Line. Separate [instant-to-date fixtures](test-fixtures/instant-dates.csv) check local date resolution. Each package also tests its supported presets. For a calculation issue, include the coordinates, date, time zone, method, and Asr convention.
+| Package | Test |
+| --- | --- |
+| JavaScript and TypeScript | `npm --prefix javascript ci`, then `npm --prefix javascript test` |
+| Swift | `swift test` |
+| Java and Kotlin/JVM | `./jvm/gradlew -p jvm :java:test :kotlin:test` |
+| Rust | `cargo test --locked --manifest-path rust/Cargo.toml` |
+| C, C++, and Objective-C | [Configure, build, and run with CTest](docs/development.md#c-c-and-objective-c) |
+| Python | [Build and install a wheel](docs/development.md#python), then `python -m unittest discover -s python/tests` |
+| PHP | [Build the C library and run Composer tests](docs/development.md#php) |
+| .NET | `dotnet run --configuration Release --project dotnet/tests/QuranSource.Adhan.Tests` |
 
-The precision suites also compare 48 solar-date cases with a separate astronomy model. See the [architecture and test guide](docs/architecture.md) for the calculation flow and CI checks.
+The [shared fixtures](test-fixtures/README.md) cover all 12 presets, the International Date Line, DST, leap days, horizon elevation, exact prayer lookup boundaries, and lunar quarter searches. The [test workflow](.github/workflows/test.yml) also checks installed packages.
+
+## Releases
+
+Download versioned packages from [GitHub Releases](https://github.com/quransource/adhan/releases). The [release guide](docs/releases.md) explains the available assets, checksums, and maintainer workflow.
 
 ## Contributing
 
-1. **Fork and clone.** Click **Fork** on GitHub. Replace `YOUR_GITHUB_USERNAME` below with your GitHub username. The remote named `origin` points to your fork, and `upstream` points to the main project.
-
-   ```sh
-   git clone https://github.com/YOUR_GITHUB_USERNAME/adhan.git
-   cd adhan
-   git remote add upstream https://github.com/quransource/adhan.git
-   ```
-
-2. **Pull the latest changes and create a branch.** Do this from your fork checkout before starting a new change.
-
-   ```sh
-   git switch main
-   git pull --ff-only upstream main
-   git switch -c improve-prayer-docs
-   ```
-
-3. **Make and test your change.** Run the [tests for the packages you changed](#development). For a calculation change, add a regression case with the inputs and expected result. [Contributor guide](AGENTS.md)
-4. **Commit and push.** This example stages `README.md`. Stage the files you actually changed and use a commit message that describes your change.
-
-   ```sh
-   git status --short
-   git add README.md
-   git commit -m "Clarify package installation"
-   git push -u origin improve-prayer-docs
-   ```
-
-5. **Open a pull request.** On GitHub, open a PR from your fork’s branch to `quransource/adhan:main`. Explain what changed and list the tests you ran. Check the results in the PR’s **Checks** tab. [GitHub Actions workflow](.github/workflows/test.yml)
-
-When reporting a timetable issue, include the coordinates, civil date, IANA time zone, calculation method, Asr convention, and expected and actual times.
+Contributions are welcome. Follow the [contributor guide](CONTRIBUTING.md), run the affected suites, and open a pull request with the change and test results. For a timetable issue, include coordinates, local date, IANA time zone, method, Asr convention, and the expected and actual UTC instants.
 
 ## License
 

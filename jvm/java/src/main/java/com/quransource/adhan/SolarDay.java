@@ -3,7 +3,6 @@ package com.quransource.adhan;
 /** A solar transit and its neighboring altitude crossings, in UTC minutes from the seed date. */
 final class SolarDay {
     private static final double RADIANS = Math.PI / 180;
-    private static final double HORIZON = -50.0 / 60 * RADIANS;
     final double noon;
     final double sunrise;
     final double sunset;
@@ -11,7 +10,7 @@ final class SolarDay {
     private final double latitude;
     private final double meanNoon;
 
-    SolarDay(long day, double latitude, double longitude) {
+    SolarDay(long day, double latitude, double longitude, CalculationParameters.HorizonElevation elevation) {
         this.day = day;
         this.latitude = latitude * RADIANS;
         meanNoon = 720 - 4 * (longitude == -180 ? 180 : longitude);
@@ -20,8 +19,13 @@ final class SolarDay {
             transit = meanNoon - position(transit).correction();
         }
         noon = transit;
-        sunrise = crossing(-1, HORIZON);
-        sunset = crossing(1, HORIZON);
+        sunrise = crossing(-1, horizon(elevation.sunriseMeters()));
+        sunset = crossing(1, horizon(elevation.sunsetMeters()));
+    }
+
+    private static double horizon(double elevation) {
+        double altitude = -50.0 / 60 - 0.035333 * Math.sqrt(Math.max(0, elevation));
+        return altitude > -90 ? altitude * RADIANS : Double.NaN;
     }
 
     double twilight(double degrees, int direction) {

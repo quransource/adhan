@@ -7,6 +7,7 @@ use QuranSource\Adhan\CalculationError;
 use QuranSource\Adhan\CalculationParameters;
 use QuranSource\Adhan\Calculator;
 use QuranSource\Adhan\HighLatitudeRule;
+use QuranSource\Adhan\HorizonElevation;
 use QuranSource\Adhan\Madhab;
 use QuranSource\Adhan\Method;
 use QuranSource\Adhan\MoonQuarterName;
@@ -131,21 +132,50 @@ function sharedFixtures(): void
             near(epoch($solar->$field), (float) $row[$field], 60, "{$label} {$field}");
         }
         check($solar == $calculator->solarMarkers($row['date']), "{$label} unadjusted markers");
-        check($windows->ishraq == $solar->sunrise->modify("+{$after} minutes"), "{$label} Ishraq");
-        check($windows->duha?->start == $windows->ishraq, "{$label} Duha start");
-        check($windows->duha?->end == $solar->solarNoon->modify("-{$before} minutes"), "{$label} Duha end");
+        if ($row['duhaAvailable'] === '1') {
+            check($windows->ishraq == $solar->sunrise->modify("+{$after} minutes"), "{$label} Ishraq");
+            check($windows->duha?->start == $windows->ishraq, "{$label} Duha start");
+            check($windows->duha?->end == $solar->solarNoon->modify("-{$before} minutes"), "{$label} Duha end");
+        } else {
+            check($windows->ishraq === null && $windows->duha === null, "{$label} no morning window");
+        }
         check($windows->awwabinAfterMaghrib?->start == max($solar->sunset, $times->maghrib), "{$label} Awwabin start");
         check($windows->awwabinAfterMaghrib?->end == $times->isha, "{$label} Awwabin end");
-        check($windows->tahajjud?->start == $times->isha && $windows->tahajjud?->end == $fajr, "{$label} Tahajjud");
-        check($windows->witr === $windows->tahajjud && $windows->followingFajr == $fajr, "{$label} Witr");
+        check($windows->followingFajr == $fajr, "{$label} following Fajr");
         $night = epoch($fajr) - epoch($solar->sunset);
         near(epoch($windows->middleOfTheNight), epoch($solar->sunset) + $night / 2, 0.001, "{$label} midnight");
         near(epoch($windows->lastThirdOfTheNight), epoch($solar->sunset) + $night * 2 / 3, 0.001, "{$label} last third");
-        check(
-            $windows->preferredTahajjud?->start == max($times->isha, $windows->lastThirdOfTheNight)
-                && $windows->preferredTahajjud?->end == $fajr,
-            "{$label} preferred Tahajjud",
+        if ($row['tahajjudAvailable'] === '1') {
+            check($windows->tahajjud?->start == $times->isha && $windows->tahajjud?->end == $fajr, "{$label} Tahajjud");
+            check(
+                $windows->preferredTahajjud?->start == max($times->isha, $windows->lastThirdOfTheNight)
+                    && $windows->preferredTahajjud?->end == $fajr,
+                "{$label} preferred Tahajjud",
+            );
+        } else {
+            check($windows->tahajjud === null && $windows->preferredTahajjud === null, "{$label} no late-night window");
+        }
+    }
+}
+
+function horizonCases(): void
+{
+    $methods = array_column(Method::cases(), null, 'name');
+    foreach (fixture('horizon-elevation.csv') as $row) {
+        $elevation = new HorizonElevation((float) $row['sunriseMeters'], (float) $row['sunsetMeters']);
+        $calculator = new Calculator(
+            (float) $row['latitude'], (float) $row['longitude'], $row['timeZone'], $methods[$row['method']],
+            elevationFromHorizon: $elevation,
         );
+        $date = $row['date'];
+        $times = $calculator->prayerTimes($date);
+        $solar = $calculator->solarMarkers($date);
+        foreach ([...get_object_vars($times), 'sunset' => $solar->sunset] as $event => $instant) {
+            near(epoch($instant), (float) $row[$event], 0, "{$row['name']} {$event}");
+        }
+        check($calculator->prayerCalendar($date, $date)[0]->times == $times, 'Horizon calendar');
+        check($calculator->prayerTimesAt($times->dhuhr)->times == $times, 'Horizon instant');
+        check($calculator->prayerObservances($date)->solar == $solar, 'Horizon observances');
     }
 }
 
@@ -252,6 +282,32 @@ function astronomy(): void
     check($elevated->sunrise !== null && $elevated->sunrise != $sun->sunrise, 'Elevated observer sunrise');
 }
 
+function sharedLookupAndLunarCases(): void
+{
+    $times = (new Calculator(24.8607, 67.0011, 'Asia/Karachi', Method::Karachi))->prayerTimes('2027-01-01');
+    foreach (fixture('prayer-lookups.csv') as $row) {
+        $offset = sprintf('%+d milliseconds', (int) $row['offsetMillis']);
+        $at = $times->{$row['anchor']}->modify($offset);
+        foreach (['current' => $times->currentPrayer($at), 'next' => $times->nextPrayer($at)] as $direction => $event) {
+            $expected = $row[$direction];
+            $label = $row['name'] . ' ' . $direction;
+            if ($expected === 'none') {
+                check($event === null, $label);
+            } else {
+                check($event !== null && lcfirst($event->prayer->name) === $expected, $label);
+                check($event->time == $times->$expected, $label);
+            }
+        }
+    }
+    $epoch = new DateTimeImmutable('@0');
+    foreach (fixture('moon-quarters.csv') as $row) {
+        $after = $epoch->modify(sprintf('%+d milliseconds', (int) $row['afterMillis']));
+        $event = Astronomy::nextMoonQuarter($after);
+        check(lcfirst($event->phase->name) === $row['phase'] && $event->time > $after, $row['name']);
+        near(epoch($event->time), (int) $row['timeMillis'] / 1000, 2, $row['name']);
+    }
+}
+
 function invalidInputs(): void
 {
     $date = '2027-01-01';
@@ -286,7 +342,7 @@ function invalidInputs(): void
     failsWith(Status::Unavailable, fn () => $today->sunnahTimes($today));
 }
 
-foreach (['sharedFixtures', 'schedulesAndSettings', 'astronomy', 'invalidInputs'] as $test) {
+foreach (['sharedFixtures', 'horizonCases', 'schedulesAndSettings', 'astronomy', 'sharedLookupAndLunarCases', 'invalidInputs'] as $test) {
     $test();
     echo "PASS {$test}\n";
 }

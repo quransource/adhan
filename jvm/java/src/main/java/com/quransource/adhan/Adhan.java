@@ -156,11 +156,17 @@ public final class Adhan {
 
     /** Calculates sunrise, solar transit, and sunset without prayer-method offsets. */
     public static SolarMarkers solarMarkers(double latitude, double longitude, String date, String timeZone) {
+        return solarMarkers(latitude, longitude, date, timeZone, CalculationParameters.HorizonElevation.LEVEL);
+    }
+
+    public static SolarMarkers solarMarkers(double latitude, double longitude, String date, String timeZone,
+                                             CalculationParameters.HorizonElevation elevationFromHorizon) {
+        if (elevationFromHorizon == null) throw new IllegalArgumentException("Provide a horizon elevation.");
         validateCoordinates(latitude, longitude);
         var zone = parseTimeZone(timeZone);
         var day = localCalculationDate(date, zone);
         for (int offset : new int[] {0, -1, 1}) {
-            var solar = PrayerCalculation.markers(day.plusDays(offset), latitude, longitude);
+            var solar = PrayerCalculation.markers(day.plusDays(offset), latitude, longitude, elevationFromHorizon);
             if (solar != null && solar.solarNoon().atZone(zone).toLocalDate().equals(day)) return solar;
         }
         throw new IllegalStateException("Solar markers could not be calculated for this date and location.");
@@ -184,7 +190,7 @@ public final class Adhan {
             throw new IllegalArgumentException("Provide prayer observance options.");
         }
         var today = prayerTimesWithParameters(latitude, longitude, date, timeZone, parameters);
-        var solar = solarMarkers(latitude, longitude, date, timeZone);
+        var solar = solarMarkers(latitude, longitude, date, timeZone, parameters.elevationFromHorizon);
         // Resolving local noon also handles a civil date skipped by a time-zone transition.
         var followingDate = LocalDate.parse(date).plusDays(1).atTime(LocalTime.NOON)
                 .atZone(parseTimeZone(timeZone)).toLocalDate();

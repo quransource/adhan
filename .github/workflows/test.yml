@@ -5,11 +5,27 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  fixtures:
+    name: Shared fixtures and preset definitions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python3 tools/testing/check_fixtures.py
+      - run: python3 tools/generate_presets.py --check
+
   javascript:
     name: JavaScript and TypeScript types
     runs-on: ubuntu-latest
@@ -23,10 +39,34 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: javascript/package-lock.json
-      - run: python3 ../tools/generate_presets.py --check
       - run: npm ci
       - run: npm test
-      - run: npm pack --dry-run
+      - name: Test the npm archive in a separate project
+        run: |
+          archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          consumer="$RUNNER_TEMP/adhan-npm-consumer"
+          mkdir -p "$consumer"
+          npm --prefix "$consumer" install --no-audit --no-fund "$RUNNER_TEMP/$archive"
+          cd "$consumer"
+          node --input-type=module - <<'EOF'
+          import assert from "node:assert/strict";
+          import { prayerTimes } from "@quransource/adhan";
+          import { nextMoonQuarter } from "@quransource/adhan/astronomy";
+          const times = prayerTimes({
+            latitude: 24.8607, longitude: 67.0011, date: "2027-01-01",
+            timeZone: "Asia/Karachi", method: "karachi",
+          });
+          assert.equal(times.fajr.toISOString(), "2027-01-01T00:55:00.000Z");
+          assert.equal(nextMoonQuarter(times.fajr).phase, "newMoon");
+          EOF
+
+      - name: Save the tested npm archive for release
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-npm
+          path: ${{ runner.temp }}/quransource-adhan-${{ inputs.release_version }}.tgz
+          if-no-files-found: error
 
   swift:
     name: Swift
@@ -47,6 +87,23 @@ jobs:
       - run: ./gradlew :java:test :kotlin:test
         working-directory: jvm
 
+      - name: Stage Java and Kotlin Maven packages
+        if: inputs.release_version != ''
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        working-directory: jvm
+        run: |
+          ./gradlew :java:publishToMavenLocal :kotlin:publishToMavenLocal "-Dmaven.repo.local=$RUNNER_TEMP/adhan-maven"
+          python3 ../tools/release/zip_tree.py "$RUNNER_TEMP/adhan-maven" \
+            "$RUNNER_TEMP/quransource-adhan-jvm-$RELEASE_VERSION.zip" com/quransource
+      - name: Save the Maven repository for release
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-jvm
+          path: ${{ runner.temp }}/quransource-adhan-jvm-${{ inputs.release_version }}.zip
+          if-no-files-found: error
+
   rust:
     name: Rust
     runs-on: ubuntu-latest
@@ -57,6 +114,14 @@ jobs:
       - run: cargo +1.88.0 test --locked --manifest-path rust/Cargo.toml
       - run: cargo +1.88.0 clippy --locked --all-targets --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo +1.88.0 package --locked --manifest-path rust/Cargo.toml
+
+      - name: Save the verified crate for release
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-rust
+          path: rust/target/package/quransource-adhan-${{ inputs.release_version }}.crate
+          if-no-files-found: error
 
   php:
     name: PHP ${{ matrix.php-version }} (${{ matrix.os }})
@@ -102,18 +167,34 @@ jobs:
       - name: Install through Composer and run the PHP suite
         run: |
           mkdir -p artifacts/php-consumer
-          cat > artifacts/php-consumer/composer.json <<'EOF'
+          version=$(php -r 'echo json_decode(file_get_contents("javascript/package.json"), true, flags: JSON_THROW_ON_ERROR)["version"];')
+          cat > artifacts/php-consumer/composer.json <<EOF
           {
             "repositories": [{
               "type": "path",
               "url": "../../php",
-              "options": {"symlink": false, "versions": {"quransource/adhan": "0.1.0"}}
+              "options": {"symlink": false, "versions": {"quransource/adhan": "$version"}}
             }, {"packagist.org": false}],
-            "require": {"quransource/adhan": "^0.1"}
+            "require": {"quransource/adhan": "$version"}
           }
           EOF
           composer --working-dir=artifacts/php-consumer install --no-interaction
           php -d ffi.enable=true -d error_reporting=-1 php/tests/run.php artifacts/php-consumer/vendor/autoload.php
+
+      - name: Archive the PHP package
+        if: inputs.release_version != '' && matrix.os == 'ubuntu-latest' && matrix.php-version == '8.5'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          python3 tools/release/zip_tree.py php "$RUNNER_TEMP/quransource-adhan-php-$RELEASE_VERSION.zip" \
+            composer.json LICENSE README.md src
+      - name: Save the PHP archive for release
+        if: inputs.release_version != '' && matrix.os == 'ubuntu-latest' && matrix.php-version == '8.5'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-php
+          path: ${{ runner.temp }}/quransource-adhan-php-${{ inputs.release_version }}.zip
+          if-no-files-found: error
 
   native:
     name: Native bindings (${{ matrix.os }})
@@ -156,11 +237,42 @@ jobs:
         run: |
           dotnet run --configuration Release --project dotnet/tests/QuranSource.Adhan.Tests
           dotnet pack dotnet/src/QuranSource.Adhan --configuration Release --output ./artifacts/nuget
+      - name: Test the packed NuGet package
+        run: |
+          packages=(artifacts/nuget/QuranSource.Adhan.*.nupkg)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
+          version=${packages[0]##*/QuranSource.Adhan.}
+          version=${version%.nupkg}
+          NUGET_PACKAGES="$RUNNER_TEMP/adhan-nuget-packages" dotnet run --configuration Release \
+            --project dotnet/tests/installed/QuranSource.Adhan.InstalledTests.csproj \
+            "-p:AdhanPackageVersion=$version" "-p:RestoreSources=$PWD/artifacts/nuget"
       - name: Stage CMake install
         run: cmake --install c/build --config Release --prefix ./artifacts/native
+      - name: Test the installed CMake package
+        run: |
+          cmake -S c/tests/installed -B c/build-installed -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/artifacts/native"
+          cmake --build c/build-installed --config Release
+          ctest --test-dir c/build-installed -C Release --output-on-failure --no-tests=error
       - name: Upload native binding packages
         uses: actions/upload-artifact@v7
         with:
           name: bindings-${{ matrix.os }}
           path: artifacts/
+          if-no-files-found: error
+      - name: Bundle the tested native packages
+        if: inputs.release_version != ''
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          RUNNER_IMAGE: ${{ matrix.os }}
+        run: |
+          python tools/release/zip_tree.py artifacts \
+            "$RUNNER_TEMP/quransource-adhan-native-$RELEASE_VERSION-$RUNNER_IMAGE-$RUNNER_ARCH.zip" \
+            native python nuget
+      - name: Save the native bundle for release
+        if: inputs.release_version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-native-${{ matrix.os }}
+          path: ${{ runner.temp }}/quransource-adhan-native-${{ inputs.release_version }}-${{ matrix.os }}-${{ runner.arch }}.zip
           if-no-files-found: error

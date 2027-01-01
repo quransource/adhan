@@ -8,6 +8,6 @@ install(FILES include/quransource_adhan.hpp include/quransource_astronomy.hpp DE
 if(BUILD_TESTING)
     add_executable(qsa_cpp_test tests/test_adhan.cpp)
     target_link_libraries(qsa_cpp_test PRIVATE QuranSourceAdhan::cpp)
-    add_test(NAME adhan-cpp COMMAND qsa_cpp_test)
+    add_test(NAME adhan-cpp COMMAND qsa_cpp_test "${CMAKE_CURRENT_SOURCE_DIR}/../test-fixtures")
     set_tests_properties(adhan-cpp PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${QSA_NATIVE_DIR}")
 endif()

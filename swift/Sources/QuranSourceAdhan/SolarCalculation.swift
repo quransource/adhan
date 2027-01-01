@@ -16,9 +16,12 @@ func calculateTimetable(seed: Date, latitude: Double, longitude: Double,
     let settings = QsaSolarSettings(
         fajr_angle: parameters.fajrAngle, isha_angle: parameters.ishaAngle,
         maghrib_angle: parameters.maghribAngle ?? 0, isha_interval: Double(parameters.ishaInterval),
-        adjustments: (Double(user.fajr) + Double(preset.fajr), Double(user.sunrise) + Double(preset.sunrise),
-                      Double(user.dhuhr) + Double(preset.dhuhr), Double(user.asr) + Double(preset.asr),
-                      Double(user.maghrib) + Double(preset.maghrib), Double(user.isha) + Double(preset.isha)),
+        adjustments: (Double(preset.fajr), Double(preset.sunrise), Double(preset.dhuhr),
+                      Double(preset.asr), Double(preset.maghrib), Double(preset.isha)),
+        custom_adjustments: (Double(user.fajr), Double(user.sunrise), Double(user.dhuhr),
+                             Double(user.asr), Double(user.maghrib), Double(user.isha)),
+        sunrise_elevation: parameters.elevationFromHorizon.sunriseMeters,
+        sunset_elevation: parameters.elevationFromHorizon.sunsetMeters,
         shadow: parameters.madhab == .hanafi ? 2 : 1, high_latitude: parameters.highLatitudeRule.rawValue,
         polar: parameters.polarCircleResolution.rawValue, rounding: parameters.rounding.rawValue,
         seasonal: parameters.method == .moonsightingCommittee ? 1 : 0, shafaq: parameters.shafaq.rawValue
@@ -40,9 +43,10 @@ func solarBearing(latitude: Double, longitude: Double) -> Double {
     qsa_engine_bearing(latitude, longitude)
 }
 
-func calculateMarkers(seed: Date, latitude: Double, longitude: Double) -> SolarMarkers? {
+func calculateMarkers(seed: Date, latitude: Double, longitude: Double, elevation: HorizonElevation) -> SolarMarkers? {
     var times = [Int64](repeating: 0, count: 3)
-    guard qsa_engine_markers(epochDay(seed), latitude, longitude, &times) == 1 else { return nil }
+    guard qsa_engine_markers(epochDay(seed), latitude, longitude, elevation.sunriseMeters,
+                             elevation.sunsetMeters, &times) == 1 else { return nil }
     let dates = times.map { seed.addingTimeInterval(Double($0)) }
     return SolarMarkers(sunrise: dates[0], solarNoon: dates[1], sunset: dates[2])
 }

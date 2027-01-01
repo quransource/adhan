@@ -13,7 +13,7 @@ __all__ = [
     "Calculator", "CalculationError", "Status", "Method", "Madhab", "Prayer", "PrayerTimes",
     "DatedPrayerTimes", "SolarMarkers", "PrayerWindow", "PrayerObservances", "NightTimes",
     "PrayerEvent", "current_prayer", "next_prayer", "sunnah_times",
-    "CalculationParameters", "PrayerAdjustments", "HighLatitudeRule", "PolarCircleResolution", "Rounding", "Shafaq",
+    "CalculationParameters", "HorizonElevation", "PrayerAdjustments", "HighLatitudeRule", "PolarCircleResolution", "Rounding", "Shafaq",
 ]
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -89,7 +89,7 @@ class Shafaq(IntEnum):
 
 @dataclass(slots=True)
 class PrayerAdjustments:
-    """Minutes added to each event before rounding."""
+    """Minute offsets for each timetable event."""
 
     fajr: float = 0
     sunrise: float = 0
@@ -203,10 +203,6 @@ class PrayerObservances:
     def ishraq(self) -> datetime | None:
         return self.duha.start if self.duha else None
 
-    @property
-    def witr(self) -> PrayerWindow | None:
-        return self.tahajjud
-
 
 @dataclass(frozen=True, slots=True)
 class PrayerEvent:
@@ -270,6 +266,18 @@ def _window(value: _ffi.Window) -> PrayerWindow | None:
 
 
 @dataclass(frozen=True, slots=True)
+class HorizonElevation:
+    """Height above the eastern and western horizons, in meters."""
+
+    sunrise_meters: float = 0
+    sunset_meters: float = 0
+
+    @classmethod
+    def uniform(cls, meters: float) -> HorizonElevation:
+        return cls(meters, meters)
+
+
+@dataclass(frozen=True, slots=True)
 class Calculator:
     """Calculate schedules at a location using a preset or editable parameters."""
 
@@ -279,50 +287,47 @@ class Calculator:
     method: Method = Method.MUSLIM_WORLD_LEAGUE
     madhab: Madhab = Madhab.HANAFI
     parameters: CalculationParameters | None = field(default=None, kw_only=True)
+    elevation_from_horizon: HorizonElevation = field(default_factory=HorizonElevation, kw_only=True)
 
     def _location(self) -> _ffi.Location:
         return _ffi.Location(self.latitude, self.longitude, _text(self.time_zone),
                              Method(self.method), Madhab(self.madhab))
 
+    def _elevation(self) -> _ffi.Elevation:
+        return _ffi.Elevation(self.elevation_from_horizon.sunrise_meters, self.elevation_from_horizon.sunset_meters)
+
     def prayer_times(self, day: date | str) -> PrayerTimes:
         """Calculate the timetable for the location's local date."""
         result = _ffi.Table()
         location, key = self._location(), _text(day)
-        if self.parameters is None:
-            _check(_ffi.prayer_times(location, key, byref(result)))
-        else:
-            _check(_ffi.times_with_parameters(location, key, byref(self.parameters._native()), byref(result)))
+        parameters = None if self.parameters is None else byref(self.parameters._native())
+        _check(_ffi.times_with_elevation(location, key, parameters, self._elevation(), byref(result)))
         return _table(result)
 
     def prayer_times_at(self, instant: datetime) -> DatedPrayerTimes:
         """Calculate the location's timetable for a timezone-aware instant."""
         result = _ffi.Dated()
         location, at = self._location(), _milliseconds(instant)
-        if self.parameters is None:
-            _check(_ffi.prayer_times_at(location, at, byref(result)))
-        else:
-            _check(_ffi.times_at_with_parameters(location, at, byref(self.parameters._native()), byref(result)))
+        parameters = None if self.parameters is None else byref(self.parameters._native())
+        _check(_ffi.times_at_with_elevation(location, at, parameters, self._elevation(), byref(result)))
         return _dated(result)
 
     def prayer_calendar(self, first: date | str, last: date | str) -> list[DatedPrayerTimes]:
         """Calculate each local date in the inclusive range."""
         location, start, end = self._location(), _text(first), _text(last)
         count = c_size_t()
-        if self.parameters is None:
-            calculate = _ffi.prayer_calendar
-            arguments = (location, start, end)
-        else:
-            calculate = _ffi.calendar_with_parameters
-            arguments = (location, start, end, byref(self.parameters._native()))
-        _check(calculate(*arguments, None, 0, byref(count)))
+        parameters = None if self.parameters is None else byref(self.parameters._native())
+        elevation = self._elevation()
+        _check(_ffi.calendar_with_elevation(location, start, end, parameters, elevation, None, 0, byref(count)))
         results = (_ffi.Dated * count.value)()
-        _check(calculate(*arguments, results, len(results), byref(count)))
+        _check(_ffi.calendar_with_elevation(location, start, end, parameters, elevation,
+                                            results, len(results), byref(count)))
         return [_dated(value) for value in results]
 
     def solar_markers(self, day: date | str) -> SolarMarkers:
         """Calculate sunrise, solar noon, and sunset without prayer offsets."""
         result = _ffi.Solar()
-        _check(_ffi.solar_markers(self._location(), _text(day), byref(result)))
+        _check(_ffi.markers_with_elevation(self._location(), _text(day), self._elevation(), byref(result)))
         return _solar(result)
 
     def prayer_observances(self, day: date | str, *, minutes_after_sunrise: int = 20,
@@ -331,11 +336,8 @@ class Calculator:
         result = _ffi.Observances()
         location, key = self._location(), _text(day)
         after, before = _minutes(minutes_after_sunrise), _minutes(minutes_before_solar_noon)
-        if self.parameters is None:
-            _check(_ffi.prayer_observances(location, key, after, before, byref(result)))
-        else:
-            _check(_ffi.observances_with_parameters(location, key, byref(self.parameters._native()),
-                                                    after, before, byref(result)))
+        parameters = None if self.parameters is None else byref(self.parameters._native())
+        _check(_ffi.observances_with_elevation(location, key, parameters, self._elevation(), after, before, byref(result)))
         return PrayerObservances(
             _solar(result.solar), _window(result.duha), _window(result.awwabin_after_maghrib),
             _window(result.tahajjud), _window(result.preferred_tahajjud), _instant(result.middle_of_the_night),

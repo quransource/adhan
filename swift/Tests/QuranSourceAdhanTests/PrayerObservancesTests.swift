@@ -3,7 +3,7 @@ import QuranSourceAdhan
 import Testing
 
 @Test func calculatesSolarMarkersAndVoluntaryPrayerWindows() throws {
-    for column in try fixtureRows("observances.csv", columns: 11) {
+    for column in try fixtureRows("observances.csv", columns: 13) {
         let latitude = try #require(Double(column[1]))
         let longitude = try #require(Double(column[2]))
         let timeZone = String(column[3])
@@ -20,24 +20,33 @@ import Testing
         let following = try prayerTimes(latitude: latitude, longitude: longitude, date: followingDate,
                                         timeZone: timeZone, method: .karachi)
         let solar = [result.solar.sunrise, result.solar.solarNoon, result.solar.sunset]
-        for (actual, raw) in zip(solar, column[8...]) {
+        for (actual, raw) in zip(solar, column[8...10]) {
             let expected = try #require(Double(raw))
             #expect(abs(actual.timeIntervalSince1970 - expected) <= 60, "\(column[0])")
         }
-        #expect(result.ishraq == result.solar.sunrise.addingTimeInterval(Double(after) * 60))
-        #expect(result.duha?.start == result.ishraq)
-        #expect(result.duha?.end == result.solar.solarNoon.addingTimeInterval(-Double(before) * 60))
+        if column[11] == "1" {
+            #expect(result.ishraq == result.solar.sunrise.addingTimeInterval(Double(after) * 60))
+            #expect(result.duha?.start == result.ishraq)
+            #expect(result.duha?.end == result.solar.solarNoon.addingTimeInterval(-Double(before) * 60))
+        } else {
+            #expect(result.ishraq == nil)
+            #expect(result.duha == nil)
+        }
         #expect(result.awwabinAfterMaghrib?.start == max(today.maghrib, result.solar.sunset))
         #expect(result.awwabinAfterMaghrib?.end == today.isha)
-        #expect(result.tahajjud?.start == today.isha)
-        #expect(result.tahajjud?.end == following.fajr)
-        #expect(result.witr == result.tahajjud)
         #expect(result.followingFajr == following.fajr)
         let night = following.fajr.timeIntervalSince(result.solar.sunset)
         #expect(result.middleOfTheNight == result.solar.sunset.addingTimeInterval(night / 2))
         #expect(result.lastThirdOfTheNight == result.solar.sunset.addingTimeInterval(night * 2 / 3))
-        #expect(result.preferredTahajjud?.start == max(today.isha, result.lastThirdOfTheNight))
-        #expect(result.preferredTahajjud?.end == following.fajr)
+        if column[12] == "1" {
+            #expect(result.tahajjud?.start == today.isha)
+            #expect(result.tahajjud?.end == following.fajr)
+            #expect(result.preferredTahajjud?.start == max(today.isha, result.lastThirdOfTheNight))
+            #expect(result.preferredTahajjud?.end == following.fajr)
+        } else {
+            #expect(result.tahajjud == nil)
+            #expect(result.preferredTahajjud == nil)
+        }
     }
 }
 

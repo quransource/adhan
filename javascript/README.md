@@ -99,7 +99,7 @@ Use `CalculationParameters` for custom Fajr and Isha angles, a fixed Isha interv
 
 The current and next prayer lookups exclude sunrise. For a lookup across midnight, calculate the neighboring timetable as well.
 
-Use `solarMarkers(options)` for unadjusted sunrise, solar noon, and sunset. Call `prayerObservances(options, buffers)` for Ishraq, Duha, evening Awwabin, Tahajjud, and Witr. See the [voluntary prayer guide](../docs/voluntary-prayers.md) for timing conventions and buffer options.
+Use `solarMarkers(options)` for unadjusted sunrise, solar noon, and sunset. Call `prayerObservances(options, buffers)` for Ishraq, Duha, evening Awwabin, and Tahajjud. See the [voluntary prayer guide](../docs/voluntary-prayers.md) for timing conventions and buffer options.
 
 ## Astronomy
 
@@ -147,3 +147,5 @@ For historical dates around a full-day offset change in the host time zone, run 
 ## License
 
 [MIT](LICENSE)
+
+Use the [horizon elevation reference](../docs/api.md#height-above-the-horizon) to configure sunrise and sunset for a known height above either horizon.

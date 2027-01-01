@@ -7,8 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/QuranSource.Adhan/QuranSource.Adhan.csproj" />
-    <None Include="../../../test-fixtures/prayer-times.csv" Link="prayer-times.csv" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../test-fixtures/preset-timetables.csv" Link="preset-timetables.csv" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../test-fixtures/solar-reference.csv" Link="solar-reference.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../test-fixtures/*.csv" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

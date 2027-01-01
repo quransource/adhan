@@ -53,7 +53,6 @@ public readonly record struct PrayerObservances(SolarMarkers Solar, PrayerWindow
     DateTimeOffset LastThirdOfTheNight, DateTimeOffset FollowingFajr)
 {
     public DateTimeOffset? Ishraq => Duha?.Start;
-    public PrayerWindow? Witr => Tahajjud;
 }
 
 /// <summary>Calculates timetables for one location and calculation preset.</summary>
@@ -64,6 +63,7 @@ public sealed class Calculator
     private readonly Method method;
     private readonly Madhab madhab;
     private readonly CalculationParameters? parameters;
+    private readonly HorizonElevation elevation;
 
     /// <summary>Creates a calculator using a named preset. Hanafi is the default Asr convention.</summary>
     public Calculator(double latitude, double longitude, string timeZone,
@@ -86,21 +86,35 @@ public sealed class Calculator
         this.parameters = parameters;
     }
 
+    public Calculator(double latitude, double longitude, string timeZone, HorizonElevation elevationFromHorizon,
+        Method method = Method.MuslimWorldLeague, Madhab madhab = Madhab.Hanafi)
+        : this(latitude, longitude, timeZone, method, madhab)
+    {
+        elevation = elevationFromHorizon;
+    }
+
+    public Calculator(double latitude, double longitude, string timeZone, CalculationParameters parameters,
+        HorizonElevation elevationFromHorizon)
+        : this(latitude, longitude, timeZone, parameters)
+    {
+        elevation = elevationFromHorizon;
+    }
+
     /// <summary>Calculates the timetable for the location's local calendar date.</summary>
-    public PrayerTimes PrayerTimes(DateOnly date) => AtLocation(location =>
+    public unsafe PrayerTimes PrayerTimes(DateOnly date) => AtLocation(location =>
     {
         var key = IsoDate(date);
-        Check(parameters is { } settings ? Native.PrayerTimesWithParameters(location, key, settings, out var result)
-            : Native.PrayerTimes(location, key, out result));
+        var settings = parameters.GetValueOrDefault();
+        Check(Native.PrayerTimesWithElevation(location, key, parameters.HasValue ? &settings : null, elevation, out var result));
         return Convert(result);
     });
 
     /// <summary>Resolves the instant to the location's civil date and calculates its timetable.</summary>
-    public DatedPrayerTimes PrayerTimesAt(DateTimeOffset instant) => AtLocation(location =>
+    public unsafe DatedPrayerTimes PrayerTimesAt(DateTimeOffset instant) => AtLocation(location =>
     {
         var at = instant.ToUnixTimeMilliseconds();
-        Check(parameters is { } settings ? Native.PrayerTimesAtWithParameters(location, at, settings, out var result)
-            : Native.PrayerTimesAt(location, at, out result));
+        var settings = parameters.GetValueOrDefault();
+        Check(Native.PrayerTimesAtWithElevation(location, at, parameters.HasValue ? &settings : null, elevation, out var result));
         return Convert(result);
     });
 
@@ -108,10 +122,10 @@ public sealed class Calculator
     public unsafe IReadOnlyList<DatedPrayerTimes> PrayerCalendar(DateOnly first, DateOnly last) => AtLocation(location =>
     {
         string start = IsoDate(first), end = IsoDate(last);
+        var settings = parameters.GetValueOrDefault();
+        CalculationParameters* options = parameters.HasValue ? &settings : null;
         Status Calculate(Native.Dated* entries, nuint capacity, out nuint required) =>
-            parameters is { } settings
-                ? Native.CalendarWithParameters(location, start, end, settings, entries, capacity, out required)
-                : Native.Calendar(location, start, end, entries, capacity, out required);
+            Native.CalendarWithElevation(location, start, end, options, elevation, entries, capacity, out required);
         Check(Calculate(null, 0, out var count));
         var raw = new Native.Dated[checked((int)count)];
         fixed (Native.Dated* entries = raw)
@@ -122,18 +136,18 @@ public sealed class Calculator
     /// <summary>Returns sunrise, solar transit, and sunset without prayer offsets.</summary>
     public SolarMarkers SolarMarkers(DateOnly date) => AtLocation(location =>
     {
-        Check(Native.SolarMarkers(location, IsoDate(date), out var result));
+        Check(Native.SolarMarkersWithElevation(location, IsoDate(date), elevation, out var result));
         return Convert(result);
     });
 
     /// <summary>Returns voluntary prayer windows for the date and following night.</summary>
-    public PrayerObservances PrayerObservances(DateOnly date, uint minutesAfterSunrise = 20,
+    public unsafe PrayerObservances PrayerObservances(DateOnly date, uint minutesAfterSunrise = 20,
         uint minutesBeforeSolarNoon = 10) => AtLocation(location =>
     {
         var key = IsoDate(date);
-        Check(parameters is { } settings ? Native.PrayerObservancesWithParameters(location, key, settings,
-            minutesAfterSunrise, minutesBeforeSolarNoon, out var result)
-            : Native.PrayerObservances(location, key, minutesAfterSunrise, minutesBeforeSolarNoon, out result));
+        var settings = parameters.GetValueOrDefault();
+        Check(Native.PrayerObservancesWithElevation(location, key, parameters.HasValue ? &settings : null, elevation,
+            minutesAfterSunrise, minutesBeforeSolarNoon, out var result));
         return new PrayerObservances(Convert(result.Solar), Convert(result.Duha), Convert(result.AwwabinAfterMaghrib),
             Convert(result.Tahajjud), Convert(result.PreferredTahajjud), FromUnixTimeMilliseconds(result.MiddleOfTheNight),
             FromUnixTimeMilliseconds(result.LastThirdOfTheNight), FromUnixTimeMilliseconds(result.FollowingFajr));

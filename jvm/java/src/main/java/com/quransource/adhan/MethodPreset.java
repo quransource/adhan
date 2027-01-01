@@ -14,7 +14,7 @@ record MethodPreset(double fajrAngle, double ishaAngle, int ishaInterval, double
                     CalculationParameters.Rounding.NEAREST);
             case UMM_AL_QURA -> new MethodPreset(18.5, 0, 90, 0, 0, 0, 0, 0, 0, 0,
                     CalculationParameters.Rounding.NEAREST);
-            case DUBAI -> new MethodPreset(18.2, 18.2, 0, 0, 0, -3, 3, 3, 3, 0,
+            case DUBAI -> new MethodPreset(18.2, 18.2, 0, 0, 0, -3, 3, 1, 3, 0,
                     CalculationParameters.Rounding.NEAREST);
             case MOONSIGHTING_COMMITTEE -> new MethodPreset(18, 18, 0, 0, 0, 0, 5, 0, 3, 0,
                     CalculationParameters.Rounding.NEAREST);

@@ -74,14 +74,9 @@ if bind("abi_version", u32)() != 1:
     raise ImportError("Incompatible QuranSource Adhan native ABI")
 
 status_message = bind("status_message", text, i32)
-prayer_times = bind("prayer_times", i32, Location, text, pointer(Table))
-prayer_times_at = bind("prayer_times_at", i32, Location, i64, pointer(Dated))
-solar_markers = bind("solar_markers", i32, Location, text, pointer(Solar))
-prayer_observances = bind("prayer_observances", i32, Location, text, u32, u32, pointer(Observances))
 qibla_direction = bind("qibla_direction", i32, c.c_double, c.c_double, pointer(c.c_double))
 sunnah_times = bind("sunnah_times", i32, pointer(Table), pointer(Table), pointer(Night))
 prayer_lookup = bind("prayer_lookup", i32, pointer(Table), i64, i32, pointer(Event))
-prayer_calendar = bind("prayer_calendar", i32, Location, text, text, pointer(Dated), usize, pointer(usize))
 
 
 class Observer(c.Structure):
@@ -132,12 +127,19 @@ class Parameters(c.Structure):
 
 
 parameters_for_method = bind("parameters_for_method", i32, i32, i32, pointer(Parameters))
-times_with_parameters = bind("prayer_times_with_parameters", i32, Location, text, pointer(Parameters), pointer(Table))
-times_at_with_parameters = bind("prayer_times_at_with_parameters", i32, Location, i64, pointer(Parameters), pointer(Dated))
-calendar_with_parameters = bind("prayer_calendar_with_parameters", i32, Location, text, text, pointer(Parameters),
-                                pointer(Dated), usize, pointer(usize))
-observances_with_parameters = bind("prayer_observances_with_parameters", i32, Location, text, pointer(Parameters),
-                                   u32, u32, pointer(Observances))
+class Elevation(c.Structure):
+    _fields_ = [("sunrise_meters", c.c_double), ("sunset_meters", c.c_double)]
+
+
+times_with_elevation = bind("prayer_times_with_elevation", i32, Location, text, pointer(Parameters),
+                            Elevation, pointer(Table))
+times_at_with_elevation = bind("prayer_times_at_with_elevation", i32, Location, i64, pointer(Parameters),
+                               Elevation, pointer(Dated))
+calendar_with_elevation = bind("prayer_calendar_with_elevation", i32, Location, text, text, pointer(Parameters),
+                                Elevation, pointer(Dated), usize, pointer(usize))
+observances_with_elevation = bind("prayer_observances_with_elevation", i32, Location, text, pointer(Parameters),
+                                   Elevation, u32, u32, pointer(Observances))
+markers_with_elevation = bind("solar_markers_with_elevation", i32, Location, text, Elevation, pointer(Solar))
 
 
 class NightPortions(c.Structure):

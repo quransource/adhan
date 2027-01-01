@@ -68,7 +68,7 @@ qsa_status qsa_prayer_times(qsa_location location, const char *date, qsa_timetab
 qsa_status qsa_prayer_times_at(qsa_location location, int64_t instant, qsa_dated_timetable *out);
 /* Returns sunrise, transit, and sunset without prayer-method offsets. */
 qsa_status qsa_solar_markers(qsa_location location, const char *date, qsa_solar_times *out);
-/* Ishraq is the start of Duha if available. Witr shares the Tahajjud window. */
+/* Ishraq is the start of Duha if available. */
 qsa_status qsa_prayer_observances(qsa_location location, const char *date,
     uint32_t minutes_after_sunrise, uint32_t minutes_before_solar_noon, qsa_observances *out);
 /* Returns the initial bearing clockwise from true north, in degrees. */
@@ -90,6 +90,8 @@ qsa_status qsa_prayer_calendar(qsa_location location, const char *first, const c
     qsa_dated_timetable *out, size_t capacity, size_t *required);
 
 /* Editable settings. All offsets and the Isha interval are in minutes.
+ * Method adjustments precede rounding. Caller adjustments follow it.
+ * Consecutive timetable events must be at least five minutes apart.
  * Set method to QSA_CUSTOM for custom angles. The method also selects the
  * seasonal Moonsighting Committee calculation when applicable. */
 enum { QSA_CUSTOM = -1 };
@@ -119,6 +121,24 @@ qsa_status qsa_prayer_observances_with_parameters(qsa_location location, const c
 /* Same inclusive range and two-call buffer contract as qsa_prayer_calendar. */
 qsa_status qsa_prayer_calendar_with_parameters(qsa_location location, const char *first,
     const char *last, const qsa_parameters *parameters, qsa_dated_timetable *out, size_t capacity, size_t *required);
+
+/* Height above the eastern (sunrise) and western (sunset) horizons, in meters.
+ * Negative values are treated as zero. Nonfinite values are invalid.
+ * A NULL parameters pointer selects the location's named method and madhab.
+ * Zero heights produce the same results as the corresponding original functions. */
+typedef struct { double sunrise_meters, sunset_meters; } qsa_horizon_elevation;
+qsa_status qsa_prayer_times_with_elevation(qsa_location location, const char *date,
+    const qsa_parameters *parameters, qsa_horizon_elevation elevation, qsa_timetable *out);
+qsa_status qsa_prayer_times_at_with_elevation(qsa_location location, int64_t instant,
+    const qsa_parameters *parameters, qsa_horizon_elevation elevation, qsa_dated_timetable *out);
+qsa_status qsa_solar_markers_with_elevation(qsa_location location, const char *date,
+    qsa_horizon_elevation elevation, qsa_solar_times *out);
+qsa_status qsa_prayer_observances_with_elevation(qsa_location location, const char *date,
+    const qsa_parameters *parameters, qsa_horizon_elevation elevation, uint32_t after, uint32_t before,
+    qsa_observances *out);
+qsa_status qsa_prayer_calendar_with_elevation(qsa_location location, const char *first, const char *last,
+    const qsa_parameters *parameters, qsa_horizon_elevation elevation, qsa_dated_timetable *out,
+    size_t capacity, size_t *required);
 
 /* Suggested rule for an absolute latitude above 48 degrees, in either hemisphere. */
 qsa_status qsa_recommended_high_latitude_rule(double latitude, int32_t *out);

@@ -1,0 +1,97 @@
+name: Draft release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Verify release tag and package versions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate the tag
+        id: check
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            echo 'Select an existing release tag when running this workflow manually.' >&2
+            exit 1
+          fi
+          version=$(python3 tools/release/check_version.py "$RELEASE_TAG")
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/$DEFAULT_BRANCH"; then
+            echo 'Release tags must point to a commit on the default branch.' >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+  tested_packages:
+    name: Verify and build release packages
+    needs: version
+    uses: ./.github/workflows/test.yml
+    with:
+      release_version: ${{ needs.version.outputs.version }}
+
+  release:
+    name: Create GitHub release draft
+    needs: [version, tested_packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify and checksum the assets
+        working-directory: release-assets
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          shopt -s nullglob
+          assets=(
+            "quransource-adhan-$VERSION.tgz"
+            "quransource-adhan-$VERSION.crate"
+            "quransource-adhan-jvm-$VERSION.zip"
+            "quransource-adhan-php-$VERSION.zip"
+          )
+          for runner in ubuntu-latest macos-15 windows-latest; do
+            matches=(quransource-adhan-native-"$VERSION"-"$runner"-*.zip)
+            if [[ ${#matches[@]} -ne 1 ]]; then
+              echo "Expected one native bundle for $runner." >&2
+              exit 1
+            fi
+            assets+=("${matches[0]}")
+          done
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+      - name: Draft the release with its assets
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" ./*.tgz ./*.crate ./*.zip SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "$RELEASE_TAG"

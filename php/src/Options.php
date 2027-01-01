@@ -115,6 +115,25 @@ final class PrayerAdjustments
     }
 }
 
+final readonly class HorizonElevation
+{
+    public function __construct(public float $sunriseMeters = 0, public float $sunsetMeters = 0) {}
+
+    public static function uniform(float $meters): self
+    {
+        return new self($meters, $meters);
+    }
+
+    /** @internal */
+    public function toNative(): CData
+    {
+        $value = Native::bindings()->new('qsa_horizon_elevation');
+        $value->sunrise_meters = $this->sunriseMeters;
+        $value->sunset_meters = $this->sunsetMeters;
+        return $value;
+    }
+}
+
 final class CalculationParameters
 {
     public function __construct(

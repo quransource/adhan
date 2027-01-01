@@ -41,6 +41,21 @@ public enum Shafaq: Int32, Sendable {
     case general, ahmer, abyad
 }
 
+/// Height above the eastern and western horizons, in meters.
+public struct HorizonElevation: Sendable {
+    public var sunriseMeters: Double
+    public var sunsetMeters: Double
+
+    public init(sunriseMeters: Double = 0, sunsetMeters: Double = 0) {
+        self.sunriseMeters = sunriseMeters
+        self.sunsetMeters = sunsetMeters
+    }
+
+    public init(meters: Double) {
+        self.init(sunriseMeters: meters, sunsetMeters: meters)
+    }
+}
+
 /// Editable settings for twilight angles, offsets, and high-latitude rules.
 public struct PrayerCalculationParameters: Sendable {
     public var method: PrayerCalculationMethod?
@@ -49,6 +64,7 @@ public struct PrayerCalculationParameters: Sendable {
     public var ishaInterval: Int
     public var maghribAngle: Double?
     public var madhab: PrayerMadhab = .hanafi
+    public var elevationFromHorizon = HorizonElevation()
     public var adjustments = PrayerAdjustments()
     public var methodAdjustments = PrayerAdjustments()
     public var highLatitudeRule: HighLatitudeRule = .middleOfTheNight

@@ -103,14 +103,24 @@ fn rejects_reversed_dates_and_skipped_civil_dates() {
 }
 
 #[test]
-fn solar_markers_are_available_before_the_following_sunrise_disappears() {
+fn uses_tomorrows_sunrise_even_if_tomorrows_sunset_is_missing() {
     let result = solar_markers(69.6492, 18.9553, "2026-05-17", "Europe/Oslo").unwrap();
     assert!(result.sunrise < result.solar_noon && result.solar_noon < result.sunset);
+    let today = prayer_times(
+        69.6492,
+        18.9553,
+        "2026-05-17",
+        "Europe/Oslo",
+        Method::Karachi,
+        Madhab::Shafi,
+    )
+    .unwrap();
+    assert_eq!(today.maghrib, result.sunset);
     assert_eq!(
         prayer_times(
             69.6492,
             18.9553,
-            "2026-05-17",
+            "2026-05-18",
             "Europe/Oslo",
             Method::Karachi,
             Madhab::Shafi
@@ -135,4 +145,55 @@ fn polar_strategies_produce_distinct_timetables() {
     let latitude = calculate(PolarCircleResolution::AqrabBalad).unwrap();
     let date = calculate(PolarCircleResolution::AqrabYaum).unwrap();
     assert_ne!(latitude.maghrib, date.maghrib);
+}
+
+#[test]
+fn matches_horizon_cases() {
+    use quransource_adhan::{
+        prayer_times_with_parameters, solar_markers_with_elevation, HorizonElevation,
+    };
+    for row in include_str!("../../test-fixtures/horizon-elevation.csv")
+        .lines()
+        .skip(1)
+    {
+        let columns: Vec<_> = row.split(',').collect();
+        let latitude = columns[1].parse().unwrap();
+        let longitude = columns[2].parse().unwrap();
+        let (date, zone) = (columns[3], columns[4]);
+        let method = match columns[5] {
+            "UmmAlQura" => Method::UmmAlQura,
+            "Tehran" => Method::Tehran,
+            "Karachi" => Method::Karachi,
+            name => panic!("unknown method: {name}"),
+        };
+        let elevation = HorizonElevation {
+            sunrise_meters: columns[6].parse().unwrap(),
+            sunset_meters: columns[7].parse().unwrap(),
+        };
+        let mut parameters = method.parameters(Madhab::Hanafi);
+        parameters.elevation_from_horizon = elevation;
+        let times =
+            prayer_times_with_parameters(latitude, longitude, date, zone, &parameters).unwrap();
+        let solar =
+            solar_markers_with_elevation(latitude, longitude, date, zone, elevation).unwrap();
+        let actual = [
+            times.fajr,
+            times.sunrise,
+            times.dhuhr,
+            times.asr,
+            solar.sunset,
+            times.maghrib,
+            times.isha,
+        ];
+        let expected: Vec<i64> = columns[8..]
+            .iter()
+            .map(|value| value.parse().unwrap())
+            .collect();
+        assert_eq!(
+            actual.map(|instant| instant.timestamp()).as_slice(),
+            expected,
+            "{}",
+            columns[0]
+        );
+    }
 }

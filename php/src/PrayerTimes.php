@@ -167,7 +167,6 @@ final readonly class PrayerWindow
 final readonly class PrayerObservances
 {
     public ?DateTimeImmutable $ishraq;
-    public ?PrayerWindow $witr;
 
     public function __construct(
         public SolarMarkers $solar,
@@ -180,6 +179,5 @@ final readonly class PrayerObservances
         public DateTimeImmutable $followingFajr,
     ) {
         $this->ishraq = $duha?->start;
-        $this->witr = $tahajjud;
     }
 }

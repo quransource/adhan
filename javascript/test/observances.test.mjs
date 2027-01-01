@@ -9,26 +9,38 @@ const rows = readFileSync(new URL("../../test-fixtures/observances.csv", import.
   .trimEnd().split(/\r?\n/u).slice(1);
 
 for (const row of rows) {
-  const [name, latitude, longitude, timeZone, date, followingDate, after, before, ...expected] = row.split(",");
+  const [name, latitude, longitude, timeZone, date, followingDate, after, before, sunrise, noon, sunset,
+    duhaAvailable, tahajjudAvailable] = row.split(",");
   const options = { latitude: Number(latitude), longitude: Number(longitude), date, timeZone, method: "karachi" };
   test(`calculates solar markers and voluntary prayer windows for ${name}`, () => {
     const solar = solarMarkers(options);
     const result = prayerObservances(options, { minutesAfterSunrise: Number(after), minutesBeforeSolarNoon: Number(before) });
     const today = prayerTimes(options);
     const tomorrow = prayerTimes({ ...options, date: followingDate });
-    assert.deepEqual(Object.values(solar).map(date => date.getTime() / 1000), expected.map(Number));
-    assert.equal(result.ishraq - solar.sunrise, Number(after) * 60_000);
-    assert.deepEqual(result.duha.start, result.ishraq);
-    assert.equal(solar.solarNoon - result.duha.end, Number(before) * 60_000);
+    for (const [key, expected] of [["sunrise", sunrise], ["solarNoon", noon], ["sunset", sunset]]) {
+      assert.ok(Math.abs(solar[key].getTime() / 1000 - Number(expected)) <= 60, key);
+      assert.deepEqual(result[key], solar[key], key);
+    }
+    if (duhaAvailable === "1") {
+      assert.equal(result.ishraq - solar.sunrise, Number(after) * 60_000);
+      assert.deepEqual(result.duha.start, result.ishraq);
+      assert.equal(solar.solarNoon - result.duha.end, Number(before) * 60_000);
+    } else {
+      assert.equal(result.ishraq, null);
+      assert.equal(result.duha, null);
+    }
     assert.deepEqual(result.awwabinAfterMaghrib, { start: today.maghrib, end: today.isha });
-    assert.deepEqual(result.tahajjud, { start: today.isha, end: tomorrow.fajr });
-    assert.deepEqual(result.witr, result.tahajjud);
+    assert.deepEqual(result.tahajjud, tahajjudAvailable === "1" ? { start: today.isha, end: tomorrow.fajr } : null);
     assert.deepEqual(result.followingFajr, tomorrow.fajr);
     const night = tomorrow.fajr - solar.sunset;
     assert.equal(result.middleOfTheNight.getTime(), Math.trunc(solar.sunset.getTime() + night / 2));
     assert.equal(result.lastThirdOfTheNight.getTime(), Math.trunc(solar.sunset.getTime() + night * 2 / 3));
-    assert.deepEqual(result.preferredTahajjud.end, tomorrow.fajr);
-    assert.equal(result.preferredTahajjud.start.getTime(), Math.max(today.isha, result.lastThirdOfTheNight));
+    if (tahajjudAvailable === "1") {
+      assert.deepEqual(result.preferredTahajjud.end, tomorrow.fajr);
+      assert.equal(result.preferredTahajjud.start.getTime(), Math.max(today.isha, result.lastThirdOfTheNight));
+    } else {
+      assert.equal(result.preferredTahajjud, null);
+    }
   });
 }
 
@@ -54,7 +66,6 @@ test("keeps astronomical sunset separate from adjusted Maghrib and starts prefer
   const delayed = prayerObservances(options);
   assert.equal(delayed.tahajjud, null);
   assert.equal(delayed.preferredTahajjud, null);
-  assert.equal(delayed.witr, null);
   assert.deepEqual(delayed.awwabinAfterMaghrib.end, delayed.followingFajr);
 });
 

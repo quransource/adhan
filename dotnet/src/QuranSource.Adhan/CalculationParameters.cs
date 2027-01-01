@@ -12,7 +12,7 @@ public enum PrayerRounding { Nearest, Up, None }
 /// <summary>Twilight convention for the Moonsighting Committee method.</summary>
 public enum Shafaq { General, Ahmer, Abyad }
 
-/// <summary>Minutes added to each prayer event before rounding.</summary>
+/// <summary>Minutes added to each prayer event.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct PrayerAdjustments
 {
@@ -63,29 +63,43 @@ public struct CalculationParameters
     }
 }
 
+/// <summary>Height above the eastern and western horizons in meters.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public readonly struct HorizonElevation(double sunriseMeters, double sunsetMeters)
+{
+    public readonly double SunriseMeters = sunriseMeters, SunsetMeters = sunsetMeters;
+
+    public HorizonElevation(double meters) : this(meters, meters) { }
+}
+
 internal static partial class Native
 {
     [LibraryImport(Library, EntryPoint = "qsa_parameters_for_method")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial Status ParametersForMethod(Method method, Madhab madhab, out CalculationParameters result);
 
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_times_with_parameters", StringMarshalling = StringMarshalling.Utf8)]
+    [LibraryImport(Library, EntryPoint = "qsa_prayer_times_with_elevation", StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerTimesWithParameters(Location location, string date,
-        in CalculationParameters parameters, out Table result);
+    internal static unsafe partial Status PrayerTimesWithElevation(Location location, string date,
+        CalculationParameters* parameters, HorizonElevation elevation, out Table result);
 
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_times_at_with_parameters")]
+    [LibraryImport(Library, EntryPoint = "qsa_prayer_times_at_with_elevation")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerTimesAtWithParameters(Location location, long at,
-        in CalculationParameters parameters, out Dated result);
+    internal static unsafe partial Status PrayerTimesAtWithElevation(Location location, long at,
+        CalculationParameters* parameters, HorizonElevation elevation, out Dated result);
 
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_calendar_with_parameters", StringMarshalling = StringMarshalling.Utf8)]
+    [LibraryImport(Library, EntryPoint = "qsa_prayer_calendar_with_elevation", StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static unsafe partial Status CalendarWithParameters(Location location, string first, string last,
-        in CalculationParameters parameters, Dated* entries, nuint capacity, out nuint required);
+    internal static unsafe partial Status CalendarWithElevation(Location location, string first, string last,
+        CalculationParameters* parameters, HorizonElevation elevation, Dated* entries, nuint capacity, out nuint required);
 
-    [LibraryImport(Library, EntryPoint = "qsa_prayer_observances_with_parameters", StringMarshalling = StringMarshalling.Utf8)]
+    [LibraryImport(Library, EntryPoint = "qsa_prayer_observances_with_elevation", StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    internal static partial Status PrayerObservancesWithParameters(Location location, string date,
-        in CalculationParameters parameters, uint after, uint before, out Observances result);
+    internal static unsafe partial Status PrayerObservancesWithElevation(Location location, string date,
+        CalculationParameters* parameters, HorizonElevation elevation, uint after, uint before, out Observances result);
+
+    [LibraryImport(Library, EntryPoint = "qsa_solar_markers_with_elevation", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial Status SolarMarkersWithElevation(Location location, string date, HorizonElevation elevation,
+        out Solar result);
 }

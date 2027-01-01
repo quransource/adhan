@@ -65,7 +65,32 @@ Editable settings expose twilight angles, minute offsets, a fixed Isha interval,
 | C++ | `parameters_for_method(method::karachi)` or `custom_parameters(18, 17)` | Pass the settings to the `calculator` constructor |
 | Objective-C | `qsa_parameters_for_method`, with `QSA_CUSTOM` for a blank preset | Use `initWithLatitude:longitude:timeZone:parameters:` |
 
-Preset and caller adjustments are separate and add together in minutes. If set, `ishaInterval` measures minutes from Maghrib. High-latitude rules use half the night, one seventh, or the twilight angle divided by 60. Select nearest latitude or nearest date for polar fallback. The rule recommendation uses one seventh of the night beyond 48° in either hemisphere. The night-portions helper returns the configured fractions in Fajr, Isha order. Select nearest minute, round up, or retain seconds for rounding. General, red, or white twilight applies to the Moonsighting Committee preset.
+Preset offsets are applied before rounding. Caller offsets are applied once after rounding, in minutes, with whole-second timetable precision. Consecutive timetable events, including sunrise, must be at least five minutes apart. If a rounded preset timetable is unavailable, the selected polar strategy may try another latitude or date. If a caller offset makes the selected timetable invalid, the operation returns the usual unavailable error. If set, `ishaInterval` measures minutes from Maghrib. High-latitude rules use half the night, one seventh, or the twilight angle divided by 60. Select nearest latitude or nearest date for polar fallback. The rule recommendation uses one seventh of the night beyond 48° in either hemisphere. The night-portions helper returns the configured fractions in Fajr, Isha order. Select nearest minute, round up, or retain seconds for rounding. General, red, or white twilight applies to the Moonsighting Committee preset.
+
+### Height above the horizon
+
+Supply the observer’s height above the eastern and western horizons in meters. Use equal heights for an elevated observer with the same horizon on both sides. Zero gives the standard horizon. Negative heights are treated as zero. Use zero when the surrounding horizon is level with the observer, including on a plateau.
+
+The eastern height can advance sunrise and the western height can delay sunset and sunset-based Maghrib. Fixed-interval Isha follows calculated Maghrib before per-prayer offsets. The twilight angles themselves stay fixed, including an angle-based Maghrib when its crossing is usable. Fajr and Isha can move when the calculation uses a sunrise- or sunset-based limit. The same horizon applies to local-date and instant calculations, calendars, and the solar markers in voluntary prayer windows. The astronomy observer’s elevation is a separate setting.
+
+| Package | Configure the horizon |
+| --- | --- |
+| JavaScript and TypeScript | Set `parameters.elevationFromHorizon` to meters or `{ sunrise, sunset }`. Pass `elevationFromHorizon` directly to `solarMarkers`. |
+| Swift | Set `parameters.elevationFromHorizon = HorizonElevation(sunriseMeters: 0, sunsetMeters: 450)`. Pass the same value to the `solarMarkers` overload. |
+| Java and Kotlin/JVM | Set `parameters.elevationFromHorizon` to `CalculationParameters.HorizonElevation` in Java or `HorizonElevation` in Kotlin. The `solarMarkers` overload takes the same value. |
+| Rust | Set `parameters.elevation_from_horizon` to `HorizonElevation { sunrise_meters: 0.0, sunset_meters: 450.0 }`. Use `solar_markers_with_elevation` for solar markers alone. |
+| C | Use `qsa_horizon_elevation` with the `qsa_*_with_elevation` functions. |
+| C++ | Pass `horizon_elevation` after the calculator’s editable parameters or after its method and Madhab. |
+| Objective-C | Use a calculator initializer with `elevationFromHorizon:` and supply a `qsa_horizon_elevation`. |
+| Python | Pass `elevation_from_horizon=HorizonElevation(0, 450)` to `Calculator`. |
+| PHP | Pass `elevationFromHorizon: new HorizonElevation(0, 450)` to `Calculator`. |
+| .NET | Pass `new HorizonElevation(0, 450)` after the calculator’s editable parameters or before its optional method and Madhab. |
+
+### Preset adjustments
+
+All 12 named methods are available on every platform. Use custom parameters to define your own method. Dubai applies a one-minute Asr offset. Use an explicit Isha adjustment if your local Umm al-Qura timetable uses a different Ramadan interval.
+
+QuranSource’s defaults are Hanafi where optional, half-night twilight limits, and unresolved polar fallback. Use the location’s recommended high-latitude rule, Shafi, and nearest-latitude fallback when those are appropriate. The cross-platform API uses an IANA time zone for date resolution and returns errors for unavailable timetables. The JavaScript compatibility classes also provide `isValid`, and legacy `Coordinates` accepts an optional UTC offset in hours. This offset is intended for callers supplying a local calendar date without an IANA time zone.
 
 ## Prayer tools
 
@@ -99,7 +124,7 @@ Every package supports a calendar over an inclusive range of local dates. Each e
 
 JavaScript reports a calculation failure when iteration reaches that date. The other packages calculate the range before returning.
 
-The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening Awwabin, Tahajjud, and Witr. Use its solar marker API for sunrise, solar transit, and sunset without prayer-method offsets.
+The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening Awwabin, and Tahajjud. Use its solar marker API for sunrise, solar transit, and sunset without prayer-method offsets.
 
 ## Errors
 

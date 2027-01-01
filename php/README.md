@@ -72,7 +72,7 @@ Dates are `YYYY-MM-DD` strings in the calculator's IANA time zone. Instant input
 | Sunrise, solar noon, and sunset without prayer adjustments | `$adhan->solarMarkers($date)` |
 | Voluntary prayer windows | `$adhan->prayerObservances($date, minutesAfterSunrise: 20, minutesBeforeSolarNoon: 10)` |
 
-Current and next return a `PrayerEvent` with `prayer` and `time`, or `null`. At an exact prayer instant, current returns that prayer and next advances. The observances result contains `solar`, `ishraq`, `duha`, `awwabinAfterMaghrib`, `tahajjud`, `preferredTahajjud`, `witr`, `middleOfTheNight`, `lastThirdOfTheNight`, and `followingFajr`. An absent window or Ishraq time is `null`. Calculation failures throw `CalculationError` with a `Status` enum in `$error->status`. Library-loading and ABI errors throw `RuntimeException`. [Shared API reference](../docs/api.md) · [Voluntary prayer guide](../docs/voluntary-prayers.md)
+Current and next return a `PrayerEvent` with `prayer` and `time`, or `null`. At an exact prayer instant, current returns that prayer and next advances. The observances result contains `solar`, `ishraq`, `duha`, `awwabinAfterMaghrib`, `tahajjud`, `preferredTahajjud`, `middleOfTheNight`, `lastThirdOfTheNight`, and `followingFajr`. An absent window or Ishraq time is `null`. Calculation failures throw `CalculationError` with a `Status` enum in `$error->status`. Library-loading and ABI errors throw `RuntimeException`. [Shared API reference](../docs/api.md) · [Voluntary prayer guide](../docs/voluntary-prayers.md)
 
 ## Edit settings
 
@@ -122,3 +122,5 @@ php php/tools/generate-ffi.php --check
 ```
 
 When updating the C ABI header, regenerate the FFI declarations with `php php/tools/generate-ffi.php`.
+
+Use the [horizon elevation reference](../docs/api.md#height-above-the-horizon) to configure sunrise and sunset for a known height above either horizon.

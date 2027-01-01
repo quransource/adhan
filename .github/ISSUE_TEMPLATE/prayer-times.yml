@@ -1,0 +1,32 @@
+name: Prayer time discrepancy
+description: Report a difference with a published prayer timetable.
+title: "Prayer times in "
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: "@quransource/adhan 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Calculation inputs
+      description: Include latitude, longitude, IANA time zone, local date, method, Asr convention, and any custom settings.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Actual and expected times
+      description: Include the source URL, its settings if available, and the affected events with UTC offsets. Note whether the source lists prayer start or congregation times.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Provide a short example that shows the discrepancy.
+    validations:
+      required: true

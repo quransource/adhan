@@ -33,7 +33,6 @@ struct observances {
     std::optional<prayer_window> duha, awwabin_after_maghrib, tahajjud, preferred_tahajjud;
     instant middle_of_the_night, last_third_of_the_night, following_fajr;
     std::optional<instant> ishraq() const { return duha ? std::optional{duha->start} : std::nullopt; }
-    std::optional<prayer_window> witr() const { return tahajjud; }
 };
 
 class calculation_error : public std::runtime_error {
@@ -82,6 +81,7 @@ inline std::optional<prayer_event> lookup(const timetable &times, instant at, in
 
 /// Editable angles, offsets and rules. The native enum constants select individual rules.
 using calculation_parameters = qsa_parameters;
+using horizon_elevation = qsa_horizon_elevation;
 using prayer_adjustments = qsa_adjustments;
 
 /// Creates an independent editable copy of a named preset.
@@ -134,20 +134,26 @@ public:
     calculator(double latitude, double longitude, std::string_view time_zone, calculation_parameters parameters)
         : calculator(latitude, longitude, time_zone) { parameters_ = parameters; }
 
+    calculator(double latitude, double longitude, std::string_view time_zone, calculation_parameters parameters,
+        horizon_elevation elevation)
+        : calculator(latitude, longitude, time_zone, parameters) { elevation_ = elevation; }
+
+    calculator(double latitude, double longitude, std::string_view time_zone, method preset, madhab asr,
+        horizon_elevation elevation)
+        : calculator(latitude, longitude, time_zone, preset, asr) { elevation_ = elevation; }
+
     /// Calculates the timetable for the location's local date.
     timetable prayer_times(std::string_view date) const {
         auto key = detail::utf8(date);
         qsa_timetable out;
-        detail::check(parameters_ ? qsa_prayer_times_with_parameters(location(), key.c_str(), &*parameters_, &out)
-                                  : qsa_prayer_times(location(), key.c_str(), &out));
+        detail::check(qsa_prayer_times_with_elevation(location(), key.c_str(), settings(), elevation_, &out));
         return detail::convert(out);
     }
 
     /// Resolves the instant to the location’s civil date and calculates the timetable.
     dated_timetable prayer_times_at(instant at) const {
         qsa_dated_timetable out;
-        detail::check(parameters_ ? qsa_prayer_times_at_with_parameters(location(), detail::millis(at), &*parameters_, &out)
-                                  : qsa_prayer_times_at(location(), detail::millis(at), &out));
+        detail::check(qsa_prayer_times_at_with_elevation(location(), detail::millis(at), settings(), elevation_, &out));
         return detail::convert(out);
     }
 
@@ -157,9 +163,8 @@ public:
         auto end = detail::utf8(last);
         size_t count;
         const auto calculate = [&](qsa_dated_timetable *entries, size_t size) {
-            return parameters_ ? qsa_prayer_calendar_with_parameters(location(), start.c_str(), end.c_str(),
-                                     &*parameters_, entries, size, &count)
-                               : qsa_prayer_calendar(location(), start.c_str(), end.c_str(), entries, size, &count);
+            return qsa_prayer_calendar_with_elevation(location(), start.c_str(), end.c_str(),
+                settings(), elevation_, entries, size, &count);
         };
         detail::check(calculate(nullptr, 0));
         std::vector<qsa_dated_timetable> raw(count);
@@ -174,7 +179,7 @@ public:
     solar_times solar_markers(std::string_view date) const {
         auto key = detail::utf8(date);
         qsa_solar_times out;
-        detail::check(qsa_solar_markers(location(), key.c_str(), &out));
+        detail::check(qsa_solar_markers_with_elevation(location(), key.c_str(), elevation_, &out));
         return detail::convert(out);
     }
 
@@ -182,8 +187,8 @@ public:
     observances prayer_observances(std::string_view date, uint32_t after = 20, uint32_t before = 10) const {
         auto key = detail::utf8(date);
         qsa_observances out;
-        detail::check(parameters_ ? qsa_prayer_observances_with_parameters(location(), key.c_str(), &*parameters_, after, before, &out)
-                                  : qsa_prayer_observances(location(), key.c_str(), after, before, &out));
+        detail::check(qsa_prayer_observances_with_elevation(location(), key.c_str(),
+            settings(), elevation_, after, before, &out));
         return {detail::convert(out.solar), detail::convert(out.duha), detail::convert(out.awwabin_after_maghrib),
             detail::convert(out.tahajjud), detail::convert(out.preferred_tahajjud), detail::time(out.middle_of_the_night),
             detail::time(out.last_third_of_the_night), detail::time(out.following_fajr)};
@@ -204,7 +209,12 @@ private:
     std::string time_zone_;
     method method_;
     madhab madhab_;
+    const calculation_parameters *settings() const noexcept {
+        return parameters_ ? &*parameters_ : nullptr;
+    }
+
     std::optional<calculation_parameters> parameters_;
+    horizon_elevation elevation_{};
 };
 
 /// Returns the most recent obligatory prayer at or before the instant.

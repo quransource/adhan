@@ -21,6 +21,8 @@ typedef struct {
     double isha_interval;
     /* Minutes indexed by the event constants above. */
     double adjustments[QSA_SOLAR_EVENT_COUNT];
+    double custom_adjustments[QSA_SOLAR_EVENT_COUNT];
+    double sunrise_elevation, sunset_elevation;
     int32_t shadow;         /* 1 for Shafi, 2 for Hanafi */
     int32_t high_latitude;  /* 0 middle, 1 seventh, 2 angle */
     int32_t polar;          /* 0 unresolved, 1 nearest latitude, 2 nearest date */
@@ -43,7 +45,8 @@ int32_t qsa_engine_calculate(int32_t epoch_day, int32_t solstice_day,
     int64_t times[QSA_SOLAR_EVENT_COUNT]);
 
 /* Sunrise, transit, and sunset, rounded to the nearest minute. */
-int32_t qsa_engine_markers(int32_t epoch_day, double latitude, double longitude, int64_t times[3]);
+int32_t qsa_engine_markers(int32_t epoch_day, double latitude, double longitude,
+    double sunrise_elevation, double sunset_elevation, int64_t times[3]);
 
 double qsa_engine_bearing(double latitude, double longitude);
 

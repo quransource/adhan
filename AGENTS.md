@@ -19,7 +19,7 @@ Use this guide for changes anywhere in the repository.
 | PHP | `php/src/` | `php/tests/` |
 | .NET | `dotnet/src/` | `dotnet/tests/` |
 
-Use [the architecture guide](docs/architecture.md) to locate build entry points and [the API reference](docs/api.md) for cross-platform contracts. Keep the Swift manifest at the repository root and the library and tests under `swift/`. Keep the shared Gradle wrapper and build files under `jvm/`. Keep Kotlin's calculation behavior in the Java implementation and Kotlin-specific conveniences in its façade. Keep astronomy imports behind the npm `./astronomy` entry point.
+Use [the development guide](docs/development.md) for build, install, and test commands. Use [the architecture guide](docs/architecture.md) to locate build entry points and [the API reference](docs/api.md) for cross-platform contracts. Keep the Swift manifest at the repository root and the library and tests under `swift/`. Keep the shared Gradle wrapper and build files under `jvm/`. Keep Kotlin's calculation behavior in the Java implementation and Kotlin-specific conveniences in its façade. Keep astronomy imports behind the npm `./astronomy` entry point.
 
 Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python, PHP, and .NET bindings. Regenerate the PHP FFI declarations with `php php/tools/generate-ffi.php` when changing the public C header. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
 
@@ -40,18 +40,7 @@ Keep the astronomy adapters aligned with the five operations in the [API referen
 
 Run the affected suites from the repository root. Run the shared fixture suites when changing expected times or date handling.
 
-| Area | Commands |
-| --- | --- |
-| JavaScript | `npm --prefix javascript ci` then `npm --prefix javascript test` |
-| Swift | `swift test` |
-| Java and Kotlin/JVM | `./jvm/gradlew -p jvm :java:test :kotlin:test` |
-| Rust | `cargo test --locked --manifest-path rust/Cargo.toml` |
-| C, C++, and Objective-C | `cmake -S c -B c/build` then `cmake --build c/build` and `ctest --test-dir c/build --output-on-failure` |
-| Python | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
-| PHP | [Build and configure the C library](php/README.md#install), then `composer --working-dir=php install`, `composer --working-dir=php test`, and `php php/tools/generate-ffi.php --check` |
-| .NET | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
-
-Use Node.js 22+, Swift 6+, JDK 17, and Rust 1.88+. The JavaScript command builds declarations, checks consumer types, and runs runtime tests. Verify export or packaging changes from a fresh consumer by packing the npm package from `javascript/` and installing the archive there.
+Use the [package test commands](docs/development.md). Validate fixture changes with `python3 tools/testing/check_fixtures.py`. Verify packaging changes from a fresh consumer, using the installed CMake tests for native package changes and the npm archive for export or packaging changes.
 
 Add shared input and expectation rows under [test-fixtures](test-fixtures) for cross-platform regressions. For time-zone changes, cover a UTC/local date boundary and include DST or the International Date Line when relevant. For prayer methods, compare absolute instants and preserve fixture provenance. Check invalid and unavailable cases as well as successful timetables.
 

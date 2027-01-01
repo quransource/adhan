@@ -8,6 +8,16 @@ var defaultTimes = new Calculator(24.8607, 67.0011, "Asia/Karachi", Method.Karac
 var shafiTimes = new Calculator(24.8607, 67.0011, "Asia/Karachi", Method.Karachi, Madhab.Shafi).PrayerTimes(date);
 Check(defaultTimes == times && shafiTimes.Asr < times.Asr, "Hanafi default and Shafi override");
 Check(times.Fajr == new DateTimeOffset(2027, 1, 1, 0, 55, 0, TimeSpan.Zero), "Karachi Fajr");
+var elevated = new Calculator(24.8607, 67.0011, "Asia/Karachi",
+    CalculationParameters.ForMethod(Method.UmmAlQura), new HorizonElevation(0, 450));
+var horizonTimes = elevated.PrayerTimes(date);
+var horizonSolar = elevated.SolarMarkers(date);
+Check(horizonTimes.Maghrib.ToUnixTimeSeconds() == 1798808280, "horizon-adjusted Maghrib");
+Check(horizonTimes.Isha - horizonTimes.Maghrib == TimeSpan.FromMinutes(90), "horizon-adjusted fixed Isha");
+Check(horizonSolar.Sunset == horizonTimes.Maghrib, "horizon markers");
+Check(elevated.PrayerTimesAt(horizonTimes.Dhuhr).Times == horizonTimes, "horizon instant");
+Check(elevated.PrayerCalendar(date, date)[0].Times == horizonTimes, "horizon calendar");
+Check(elevated.PrayerObservances(date).Solar == horizonSolar, "horizon observances");
 var observer = new SkyObserver(24.8607, 67.0011);
 var skyTime = DateTimeOffset.FromUnixTimeMilliseconds(1798804800000);
 var sun = Sky.SunTimes(observer, date, "Asia/Karachi");
@@ -36,7 +46,7 @@ var calendar = calculator.PrayerCalendar(new DateOnly(2028, 2, 28), new DateOnly
 Check(calendar.Count == 3 && calendar[1].Date == new DateOnly(2028, 2, 29), "inclusive leap-day calendar");
 var windows = calculator.PrayerObservances(date);
 Check(windows.Ishraq == calculator.SolarMarkers(date).Sunrise.AddMinutes(20), "Ishraq");
-Check(windows.Witr?.End == calculator.PrayerTimes(date.AddDays(1)).Fajr, "following Fajr");
+Check(windows.Tahajjud?.End == calculator.PrayerTimes(date.AddDays(1)).Fajr, "following Fajr");
 Check(Calculator.CurrentPrayer(times, times.Sunrise)?.Prayer == Prayer.Fajr, "sunrise is not an obligatory prayer");
 Check(Calculator.NextPrayer(times, times.Sunrise)?.Time == times.Dhuhr, "next prayer");
 Check(Calculator.NextPrayer(times, times.Isha) is null, "no prayer follows Isha in this timetable");
@@ -49,6 +59,10 @@ ExpectError(Status.Unavailable, () => new Calculator(78, 15, "Arctic/Longyearbye
 
 CheckTimetables("prayer-times.csv", 60);
 CheckTimetables("preset-timetables.csv", 0);
+
+CheckSharedContracts(times);
+CheckSharedDates();
+CheckSharedObservances();
 
 var rows = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "solar-reference.csv"));
 Check(rows.Length == 49, "precision fixture length");
@@ -67,6 +81,121 @@ foreach (var row in rows.Skip(1))
     }
 }
 Console.WriteLine("C# API, timetable, and solar reference checks passed.");
+
+static IEnumerable<string[]> FixtureRows(string file) =>
+    File.ReadLines(Path.Combine(AppContext.BaseDirectory, file)).Skip(1).Select(row => row.Split(','));
+
+static void CheckSharedContracts(PrayerTimes times)
+{
+    foreach (var row in FixtureRows("prayer-lookups.csv"))
+    {
+        var anchor = times.TimeForPrayer(Enum.Parse<Prayer>(row[1], ignoreCase: true));
+        var offset = long.Parse(row[2], CultureInfo.InvariantCulture);
+        var at = anchor.AddMilliseconds(offset);
+        CheckEvent(Calculator.CurrentPrayer(times, at), row[3], times, row[0] + " current");
+        CheckEvent(Calculator.NextPrayer(times, at), row[4], times, row[0] + " next");
+    }
+    foreach (var row in FixtureRows("moon-quarters.csv"))
+    {
+        var after = DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(row[1], CultureInfo.InvariantCulture));
+        var actual = Sky.NextMoonQuarter(after);
+        var expected = Enum.Parse<MoonQuarterName>(row[2], ignoreCase: true);
+        var expectedMillis = long.Parse(row[3], CultureInfo.InvariantCulture);
+        Check(actual.Phase == expected && actual.Time > after, row[0] + " quarter");
+        Check(Math.Abs(actual.Time.ToUnixTimeMilliseconds() - expectedMillis) <= 2000, row[0] + " quarter instant");
+    }
+}
+
+static void CheckEvent(PrayerEvent? actual, string expected, PrayerTimes times, string label)
+{
+    if (expected == "none")
+    {
+        Check(actual is null, label);
+        return;
+    }
+    var prayer = Enum.Parse<Prayer>(expected, ignoreCase: true);
+    Check(actual?.Prayer == prayer && actual?.Time == times.TimeForPrayer(prayer), label);
+}
+
+static void CheckSharedDates()
+{
+    var culture = CultureInfo.InvariantCulture;
+    Calculator Create(string[] row) => new(double.Parse(row[1], culture), double.Parse(row[2], culture), row[3]);
+    DateOnly Date(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", culture);
+    foreach (var row in FixtureRows("instant-dates.csv"))
+    {
+        var calculator = Create(row);
+        var at = DateTimeOffset.Parse(row[4], culture);
+        var date = Date(row[5]);
+        var actual = calculator.PrayerTimesAt(at);
+        Check(actual.Date == date && actual.Times == calculator.PrayerTimes(date), row[0]);
+    }
+    foreach (var row in FixtureRows("calendar-ranges.csv"))
+    {
+        var calculator = Create(row);
+        var first = Date(row[4]);
+        var entries = calculator.PrayerCalendar(first, Date(row[5]));
+        Check(entries.Count == int.Parse(row[6], culture), row[0] + " calendar length");
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var date = first.AddDays(i);
+            Check(entries[i].Date == date && entries[i].Times == calculator.PrayerTimes(date), row[0] + " " + date);
+        }
+    }
+}
+
+static void CheckSharedObservances()
+{
+    var culture = CultureInfo.InvariantCulture;
+    foreach (var row in FixtureRows("observances.csv"))
+    {
+        var calculator = new Calculator(double.Parse(row[1], culture), double.Parse(row[2], culture), row[3], Method.Karachi);
+        var date = DateOnly.ParseExact(row[4], "yyyy-MM-dd", culture);
+        var following = DateOnly.ParseExact(row[5], "yyyy-MM-dd", culture);
+        var after = uint.Parse(row[6], culture);
+        var before = uint.Parse(row[7], culture);
+        var windows = calculator.PrayerObservances(date, after, before);
+        var today = calculator.PrayerTimes(date);
+        var fajr = calculator.PrayerTimes(following).Fajr;
+        Check(windows.Solar == calculator.SolarMarkers(date), row[0] + " solar markers");
+        var markers = new[] { windows.Solar.Sunrise, windows.Solar.SolarNoon, windows.Solar.Sunset };
+        for (var index = 0; index < markers.Length; index++)
+        {
+            Check(Math.Abs(markers[index].ToUnixTimeSeconds() - long.Parse(row[8 + index], culture)) <= 60,
+                row[0] + " solar marker " + index);
+        }
+        if (row[11] == "1")
+        {
+            Check(windows.Ishraq == windows.Solar.Sunrise.AddMinutes(after)
+                && windows.Duha?.Start == windows.Ishraq
+                && windows.Duha?.End == windows.Solar.SolarNoon.AddMinutes(-(double)before), row[0] + " Duha");
+        }
+        else
+        {
+            Check(windows.Ishraq is null && windows.Duha is null, row[0] + " no morning window");
+        }
+        var awwabinStart = today.Maghrib > windows.Solar.Sunset ? today.Maghrib : windows.Solar.Sunset;
+        Check(windows.AwwabinAfterMaghrib?.Start == awwabinStart && windows.AwwabinAfterMaghrib?.End == today.Isha,
+            row[0] + " Awwabin");
+        Check(windows.FollowingFajr == fajr, row[0] + " following Fajr");
+        var night = (fajr - windows.Solar.Sunset).TotalMilliseconds;
+        Check(Math.Abs((windows.MiddleOfTheNight - windows.Solar.Sunset).TotalMilliseconds - night / 2) <= 1,
+            row[0] + " middle of the night");
+        Check(Math.Abs((windows.LastThirdOfTheNight - windows.Solar.Sunset).TotalMilliseconds - night * 2 / 3) <= 1,
+            row[0] + " last third");
+        var preferredStart = today.Isha > windows.LastThirdOfTheNight ? today.Isha : windows.LastThirdOfTheNight;
+        if (row[12] == "1")
+        {
+            Check(windows.Tahajjud?.Start == today.Isha && windows.Tahajjud?.End == fajr, row[0] + " Tahajjud");
+            Check(windows.PreferredTahajjud?.Start == preferredStart && windows.PreferredTahajjud?.End == fajr,
+                row[0] + " preferred Tahajjud");
+        }
+        else
+        {
+            Check(windows.Tahajjud is null && windows.PreferredTahajjud is null, row[0] + " no late-night window");
+        }
+    }
+}
 
 static void CheckTimetables(string file, long tolerance)
 {

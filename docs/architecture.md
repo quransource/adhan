@@ -55,6 +55,8 @@ The C solar solver is built into the C, Swift, and Rust packages. The source liv
 
 The [preset definitions](../tools/calculation-presets.json) hold the named methods’ angles, intervals, offsets, and rounding in one place. The C library, Swift, and Rust read the same preset table from the C engine. JavaScript and Java use tables generated from the same definitions, which keeps npm and JVM builds independent of native library loading. Each package supplies its own public types and date handling. The generated tables are included in the source tree, so package builds use their existing toolchains. [Preset update instructions](../AGENTS.md#where-code-belongs)
 
+Horizon corrections, timetable gap validation, and polar candidate selection run inside the shared C solver for C, Swift, Rust, and the C bindings. The portable JavaScript and Java solvers use the same rules and run against the same reference cases. Kotlin delegates to Java. The test fixtures check equality across implementations without adding a native dependency to npm or JVM apps.
+
 ## Native package boundary
 
 The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, PHP exposes UTC `DateTimeImmutable`, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows. It also compiles the shared C astronomy adapter, which Swift and Rust use directly. The JVM and JavaScript packages use the corresponding implementations of the same ephemeris.
@@ -68,7 +70,10 @@ The PHP package loads an installed C library through FFI and uses generated decl
 - **Calendar tests** compare inclusive ranges with the single-day API, including leap day, DST, year boundaries, and skipped local dates.
 - **Package tests** exercise the public prayer and astronomy operations, including the Karachi solar and lunar reference values, absent polar events, and editable settings in the native bindings. The JavaScript suite also checks the generated declarations using NodeNext and Bundler resolution.
 
-[Shared fixture provenance](../test-fixtures/README.md) · [Local test commands](../AGENTS.md#verification) · [GitHub Actions workflow](../.github/workflows/test.yml)
+- **Schedule and lunar contracts** check the same exact prayer boundaries and lunar quarter references through each package’s public API.
+- **Installed-package tests** exercise the npm archive, Composer path package, Python wheel, NuGet package, and installed CMake targets. The CMake consumer also runs the full C, C++, and macOS Objective-C suites using the exported headers and binaries.
+
+[Shared fixture provenance](../test-fixtures/README.md) · [Local test commands](development.md) · [GitHub Actions workflow](../.github/workflows/test.yml)
 
 The native CI jobs run on Linux, macOS, and Windows. The Linux job also checks the C library with address and undefined-behavior sanitizers. The macOS job also builds and tests Objective-C. Successful jobs archive the Python wheel, NuGet package, and CMake installation under `bindings-<runner>` in the workflow run.
 

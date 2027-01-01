@@ -13,7 +13,8 @@ class PrayerObservancesTest {
     @CsvFileSource(resources = ["/observances.csv"], numLinesToSkip = 1)
     fun calculatesWindows(
         name: String, latitude: Double, longitude: Double, zone: String, date: String,
-        followingDate: String, after: Int, before: Int, sunrise: Long, noon: Long, sunset: Long,
+        followingDate: String, after: Int, before: Int, sunrise: Long, noon: Long, sunset: Long, duhaAvailable: Int,
+        tahajjudAvailable: Int,
     ) {
         val location = PrayerCalculationMethod.KARACHI
         val result = prayerObservances(latitude, longitude, date, zone, location,
@@ -25,13 +26,28 @@ class PrayerObservancesTest {
         for ((actual, expected) in listOf(markers.sunrise to sunrise, markers.solarNoon to noon, markers.sunset to sunset)) {
             assertTrue(kotlin.math.abs(actual.epochSecond - expected) <= 60, name)
         }
-        assertEquals(markers.sunrise.plusSeconds(after * 60L), result.ishraq.orElseThrow(), name)
-        assertEquals(markers.solarNoon.minusSeconds(before * 60L), result.duha.orElseThrow().end, name)
+        if (duhaAvailable == 1) {
+            val opening = markers.sunrise.plusSeconds(after * 60L)
+            assertEquals(opening, result.ishraq.orElseThrow(), name)
+            assertEquals(PrayerWindow(opening, markers.solarNoon.minusSeconds(before * 60L)),
+                result.duha.orElseThrow(), name)
+        } else {
+            assertTrue(result.ishraq.isEmpty, name)
+            assertTrue(result.duha.isEmpty, name)
+        }
         assertEquals(PrayerWindow(today.maghrib, today.isha), result.awwabinAfterMaghrib.orElseThrow(), name)
-        assertEquals(PrayerWindow(today.isha, tomorrow.fajr), result.tahajjud.orElseThrow(), name)
-        assertEquals(result.tahajjud, result.witr(), name)
         val night = Duration.between(markers.sunset, tomorrow.fajr)
+        assertEquals(tomorrow.fajr, result.followingFajr, name)
+        assertEquals(markers.sunset.plus(night.dividedBy(2)), result.middleOfTheNight, name)
         assertEquals(markers.sunset.plus(night.multipliedBy(2).dividedBy(3)), result.lastThirdOfTheNight, name)
+        if (tahajjudAvailable == 1) {
+            assertEquals(PrayerWindow(today.isha, tomorrow.fajr), result.tahajjud.orElseThrow(), name)
+            assertEquals(PrayerWindow(maxOf(today.isha, result.lastThirdOfTheNight), tomorrow.fajr),
+                result.preferredTahajjud.orElseThrow(), name)
+        } else {
+            assertTrue(result.tahajjud.isEmpty, name)
+            assertTrue(result.preferredTahajjud.isEmpty, name)
+        }
     }
 
     @Test

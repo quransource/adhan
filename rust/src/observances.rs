@@ -3,7 +3,7 @@ use chrono_tz::Tz;
 
 use crate::{
     calculate_for_date, calculation, local_date_exists, parse_calculation_date, parse_time_zone,
-    validate_coordinates, CalculationParameters, Madhab, Method, PrayerTimeError,
+    validate_coordinates, CalculationParameters, HorizonElevation, Madhab, Method, PrayerTimeError,
 };
 
 /// Solar reference times on the location's civil date.
@@ -57,12 +57,6 @@ pub struct PrayerObservances {
     pub following_fajr: DateTime<Utc>,
 }
 
-impl PrayerObservances {
-    pub fn witr(&self) -> Option<PrayerWindow> {
-        self.tahajjud
-    }
-}
-
 /// Calculates sunrise, solar transit, and sunset without prayer-method offsets.
 pub fn solar_markers(
     latitude: f64,
@@ -70,9 +64,26 @@ pub fn solar_markers(
     date: &str,
     time_zone: &str,
 ) -> Result<SolarMarkers, PrayerTimeError> {
+    solar_markers_with_elevation(
+        latitude,
+        longitude,
+        date,
+        time_zone,
+        HorizonElevation::default(),
+    )
+}
+
+/// Calculates solar markers using the observer's height above each horizon.
+pub fn solar_markers_with_elevation(
+    latitude: f64,
+    longitude: f64,
+    date: &str,
+    time_zone: &str,
+    elevation: HorizonElevation,
+) -> Result<SolarMarkers, PrayerTimeError> {
     let day = parse_calculation_date(date)?;
     let zone = parse_time_zone(time_zone)?;
-    solar_markers_on(latitude, longitude, day, zone)
+    solar_markers_on(latitude, longitude, day, zone, elevation)
 }
 
 /// Calculates solar times and voluntary prayer windows from a named preset.
@@ -107,7 +118,13 @@ pub fn prayer_observances_with_parameters(
     let day = parse_calculation_date(date)?;
     let zone = parse_time_zone(time_zone)?;
     let today = calculate_for_date(latitude, longitude, day, zone, parameters)?;
-    let solar = solar_markers_on(latitude, longitude, day, zone)?;
+    let solar = solar_markers_on(
+        latitude,
+        longitude,
+        day,
+        zone,
+        parameters.elevation_from_horizon,
+    )?;
     let mut next = day.succ_opt().ok_or(PrayerTimeError::InvalidDate)?;
     while !local_date_exists(next, zone) {
         next = next.succ_opt().ok_or(PrayerTimeError::InvalidDate)?;
@@ -145,6 +162,7 @@ fn solar_markers_on(
     longitude: f64,
     day: NaiveDate,
     zone: Tz,
+    elevation: HorizonElevation,
 ) -> Result<SolarMarkers, PrayerTimeError> {
     validate_coordinates(latitude, longitude)?;
     if !local_date_exists(day, zone) {
@@ -152,7 +170,7 @@ fn solar_markers_on(
     }
     for offset in [0, -1, 1] {
         let seed = day + Duration::days(offset);
-        if let Some(markers) = calculation::markers(seed, latitude, longitude) {
+        if let Some(markers) = calculation::markers(seed, latitude, longitude, elevation) {
             if markers.solar_noon.with_timezone(&zone).date_naive() == day {
                 return Ok(markers);
             }
