@@ -1,8 +1,6 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -76,6 +74,7 @@ jobs:
           name: release-npm
           path: ${{ runner.temp }}/quransource-adhan-${{ inputs.release_version }}.tgz
           if-no-files-found: error
+          retention-days: 7
 
   swift:
     name: Swift
@@ -118,6 +117,7 @@ jobs:
           name: release-jvm
           path: ${{ runner.temp }}/quransource-adhan-jvm-${{ inputs.release_version }}.zip
           if-no-files-found: error
+          retention-days: 7
 
   rust:
     name: Rust
@@ -139,6 +139,7 @@ jobs:
           name: release-rust
           path: rust/target/package/quransource-adhan-${{ inputs.release_version }}.crate
           if-no-files-found: error
+          retention-days: 7
 
   php:
     name: PHP ${{ matrix.php-version }} (${{ matrix.os }})
@@ -234,6 +235,7 @@ jobs:
           name: release-php
           path: ${{ runner.temp }}/quransource-adhan-php-${{ inputs.release_version }}.zip
           if-no-files-found: error
+          retention-days: 7
 
   native:
     name: Native bindings (${{ matrix.os }})
@@ -301,6 +303,7 @@ jobs:
           name: bindings-${{ matrix.os }}
           path: artifacts/
           if-no-files-found: error
+          retention-days: 7
       - name: Bundle the tested native packages
         if: inputs.release_version != ''
         env:
@@ -317,3 +320,4 @@ jobs:
           name: release-native-${{ matrix.os }}
           path: ${{ runner.temp }}/quransource-adhan-native-${{ inputs.release_version }}-${{ matrix.os }}-${{ runner.arch }}.zip
           if-no-files-found: error
+          retention-days: 7

@@ -74,6 +74,7 @@ jobs:
           name: python-wheel-${{ matrix.artifact }}
           path: wheelhouse/*.whl
           if-no-files-found: error
+          retention-days: 7
 
   publish:
     if: inputs.publish
