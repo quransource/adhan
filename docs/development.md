@@ -34,9 +34,10 @@ Use Swift 6 or later.
 
 ```sh
 swift test
+swift run --package-path swift/consumer-test --scratch-path "$PWD/.build/consumer-test"
 ```
 
-Run from the checkout root containing `Package.swift`. [Package guide](../swift/README.md)
+Run from the checkout root containing `Package.swift`. The second command builds a separate SwiftPM consumer against the package product. [Package guide](../swift/README.md)
 
 ## Java and Kotlin/JVM
 

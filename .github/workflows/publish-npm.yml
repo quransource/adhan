@@ -1,73 +1,206 @@
-name: Publish npm package
+name: Publish coordinated release
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Coordinated version already committed to main
+        required: true
+        type: string
+      release_sha:
+        description: Exact commit containing that version
+        required: true
+        type: string
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
-  group: npm-publish
+  group: coordinated-release
   queue: max
 
 jobs:
-  publish:
-    if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main'
+  prepare:
+    if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: javascript
+    permissions:
+      contents: write
+      actions: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Select the next shared version
+        id: version
+        run: |
+          git tag --list > "$RUNNER_TEMP/tags"
+          node --input-type=module <<'EOF'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const response = await fetch('https://registry.npmjs.org/@quransource%2Fadhan?release=' + process.env.GITHUB_RUN_ID, {
+            headers: { 'cache-control': 'no-cache' },
+          });
+          if (!response.ok) throw new Error(`npm registry returned ${response.status}`);
+          const metadata = await response.json();
+          const manifest = JSON.parse(readFileSync('javascript/package.json', 'utf8'));
+          const tags = readFileSync(`${process.env.RUNNER_TEMP}/tags`, 'utf8').split(/\s+/).map(tag => tag.replace(/^v/, ''));
+          const versions = [...Object.keys(metadata.versions), ...tags, manifest.version]
+            .filter(value => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
+            .map(value => value.split('.').map(Number))
+            .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
+          if (!versions.length || versions[0].some(value => !Number.isSafeInteger(value))) {
+            throw new Error('Cannot determine a safe stable version');
+          }
+          const [major, minor, patch] = versions[0];
+          if (!Number.isSafeInteger(patch + 1)) throw new Error('Patch version is too large');
+          const next = `${major}.${minor}.${patch + 1}`;
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${next}\n`);
+          EOF
+      - name: Update and commit package versions
+        id: commit
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release/set_version.py "$VERSION"
+          python3 tools/release/check_version.py "v$VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add javascript/package.json javascript/package-lock.json rust/Cargo.toml rust/Cargo.lock \
+            python/pyproject.toml jvm/build.gradle.kts c/CMakeLists.txt dotnet/src/QuranSource.Adhan/QuranSource.Adhan.csproj
+          git commit -m "Release v$VERSION"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Start the release for the version commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh workflow run publish-npm.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "version=$VERSION" -f "release_sha=$RELEASE_SHA"
+
+  validate:
+    if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify the exact release commit and version
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          test "$GITHUB_SHA" = "$RELEASE_SHA"
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+          python3 tools/release/check_version.py "v$VERSION"
+          printf 'version=%s\nsha=%s\n' "$VERSION" "$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+
+  tested_packages:
+    needs: validate
+    uses: ./.github/workflows/test.yml
+    with:
+      release_version: ${{ needs.validate.outputs.version }}
+      release_ref: ${{ needs.validate.outputs.sha }}
+
+  publish:
+    needs: [validate, tested_packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - name: Assign the next npm patch version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify release assets
+        working-directory: release-assets
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
-          npm view @quransource/adhan versions --json > "$RUNNER_TEMP/npm-versions.json"
-          version=$(node --input-type=module <<'EOF'
-          import { readFileSync } from 'node:fs';
-          const raw = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/npm-versions.json`, 'utf8'));
-          const versions = (Array.isArray(raw) ? raw : [raw])
-            .filter(value => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
-            .map(value => value.split('.').map(Number))
-            .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
-          if (!versions.length || versions[0].some(value => !Number.isSafeInteger(value))) {
-            throw new Error('Cannot determine a safe stable npm version');
-          }
-          const [major, minor, patch] = versions[0];
-          if (!Number.isSafeInteger(patch + 1)) throw new Error('Patch version is too large');
-          console.log(`${major}.${minor}.${patch + 1}`);
-          EOF
-          )
-          npm version "$version" --no-git-tag-version --ignore-scripts
-      - run: npm test
-      - name: Pack and verify the package in a fresh consumer
+          shopt -s nullglob
+          assets=("quransource-adhan-$VERSION.tgz" "quransource-adhan-$VERSION.crate"
+            "quransource-adhan-jvm-$VERSION.zip" "quransource-adhan-php-$VERSION.zip")
+          for runner in ubuntu-latest macos-15 windows-latest; do
+            matches=(quransource-adhan-native-"$VERSION"-"$runner"-*.zip)
+            [[ ${#matches[@]} -eq 1 ]]
+            assets+=("${matches[0]}")
+          done
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+      - name: Create the SwiftPM tag and GitHub release
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
         run: |
-          archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
-          consumer="$RUNNER_TEMP/adhan-npm-consumer"
-          mkdir -p "$consumer"
-          npm --prefix "$consumer" install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$archive"
-          cd "$consumer"
+          tag="v$VERSION"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > "$RUNNER_TEMP/release-ref.json" 2>/dev/null; then
+            test "$(jq -r .object.sha "$RUNNER_TEMP/release-ref.json")" = "$RELEASE_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$RELEASE_SHA" >/dev/null
+          fi
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" ./*.tgz ./*.crate ./*.zip SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$tag"
+          fi
+      - name: Check for an existing npm publication
+        id: npm
+        working-directory: release-assets
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
           node --input-type=module <<'EOF'
-          import assert from 'node:assert/strict';
-          import { prayerTimes } from '@quransource/adhan';
-          import { nextMoonQuarter } from '@quransource/adhan/astronomy';
-          const times = prayerTimes({
-            latitude: 24.8607, longitude: 67.0011, date: '2027-01-01',
-            timeZone: 'Asia/Karachi', method: 'karachi',
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const version = process.env.VERSION;
+          const response = await fetch(`https://registry.npmjs.org/@quransource%2Fadhan/${version}?check=${process.env.GITHUB_RUN_ID}`, {
+            headers: { 'cache-control': 'no-cache' },
           });
-          assert.equal(times.fajr.toISOString(), '2027-01-01T00:55:00.000Z');
-          assert.equal(nextMoonQuarter(times.fajr).phase, 'newMoon');
+          if (response.status === 404) {
+            appendFileSync(process.env.GITHUB_OUTPUT, 'published=false\n');
+          } else if (response.ok) {
+            const metadata = await response.json();
+            const archive = readFileSync(`quransource-adhan-${version}.tgz`);
+            const integrity = 'sha512-' + createHash('sha512').update(archive).digest('base64');
+            if (metadata.dist.integrity !== integrity) throw new Error('npm has a different archive for this version');
+            appendFileSync(process.env.GITHUB_OUTPUT, 'published=true\n');
+          } else {
+            throw new Error(`npm registry returned ${response.status}`);
+          }
           EOF
-          printf 'NPM_ARCHIVE=%s\n' "$RUNNER_TEMP/$archive" >> "$GITHUB_ENV"
-      - name: Publish the tested archive
-        run: npm publish "$NPM_ARCHIVE" --access public
+      - name: Publish the tested npm archive
+        if: steps.npm.outputs.published == 'false'
+        working-directory: release-assets
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          npm publish "quransource-adhan-$VERSION.tgz" --access public

@@ -4,7 +4,30 @@ Requires Swift 6 or later.
 
 ## Add to an Xcode project
 
-From a local checkout, choose **File → Add Package Dependencies → Add Local** in Xcode. Select the repository root and add the `QuranSourceAdhan` library to your target.
+In Xcode, choose **File → Add Package Dependencies** and enter:
+
+```text
+https://github.com/quransource/adhan.git
+```
+
+Choose a version requirement starting at `0.1.0` and add the `QuranSourceAdhan` library to your target.
+
+## Add to a Swift package
+
+Add the GitHub repository to your `Package.swift` dependencies and the library to your target:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/quransource/adhan.git", from: "0.1.0"),
+],
+targets: [
+    .target(name: "YourTarget", dependencies: [
+        .product(name: "QuranSourceAdhan", package: "adhan"),
+    ]),
+]
+```
+
+SwiftPM resolves versions from the repository's Git tags. To use an exact version, replace `from: "0.1.0"` with `exact: "0.1.0"`. For local development, Xcode's **Add Local** option can select a checkout instead.
 
 The repository root contains `Package.swift`. Source code lives in [swift/Sources](Sources) and tests in [swift/Tests](Tests).
 

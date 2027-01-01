@@ -6,7 +6,7 @@ The C library, Swift, Rust, and the native bindings share a C solar solver. Kotl
 
 ## Choose your package
 
-Choose your language below. JavaScript is available on npm; the other installation commands use a local checkout and its artifacts.
+Choose your language below. JavaScript is available on npm, and Swift can be installed from the public GitHub repository. The other installation commands use a local checkout and its artifacts.
 
 | Platform | Package | Install |
 | --- | --- | --- |
@@ -51,18 +51,18 @@ Your JavaScript or TypeScript code can now import from `@quransource/adhan`. [Ja
 
 ### Swift
 
-With Swift 6 or later, open your app in Xcode and select **File → Add Package Dependencies → Add Local**. Select the checkout root containing `Package.swift` and add the `QuranSourceAdhan` product to your target.
+With Swift 6 or later, open your app in Xcode and select **File → Add Package Dependencies**. Enter `https://github.com/quransource/adhan.git`, choose the version requirement starting at `0.1.0`, and add the `QuranSourceAdhan` product to your target.
 
-In a SwiftPM app, add this entry to the manifest’s package `dependencies` array. This example assumes the app and the `adhan` checkout are sibling directories.
+In a SwiftPM app, add this entry to the manifest’s package `dependencies` array:
 
 ```swift
-.package(name: "QuranSourceAdhan", path: "../adhan"),
+.package(url: "https://github.com/quransource/adhan.git", from: "0.1.0"),
 ```
 
 Add this entry to your app target’s `dependencies` array.
 
 ```swift
-.product(name: "QuranSourceAdhan", package: "QuranSourceAdhan"),
+.product(name: "QuranSourceAdhan", package: "adhan"),
 ```
 
 Use `import QuranSourceAdhan` in your Swift code. [Swift guide](swift/README.md)

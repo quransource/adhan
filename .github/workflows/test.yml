@@ -10,6 +10,9 @@ on:
       release_version:
         type: string
         default: ""
+      release_ref:
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -20,11 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python3 tools/testing/check_fixtures.py
       - run: python3 tools/generate_presets.py --check
+      - run: python3 -m unittest discover -s tools/release -p 'test_*.py'
 
   javascript:
     name: JavaScript and TypeScript types
@@ -34,6 +40,8 @@ jobs:
         working-directory: javascript
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -73,13 +81,19 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - run: swift test
+      - name: Test a separate SwiftPM consumer
+        run: swift run --package-path swift/consumer-test --scratch-path "$RUNNER_TEMP/adhan-swift-consumer"
 
   jvm:
     name: Java and Kotlin/JVM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -109,6 +123,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - run: cargo +1.88.0 fmt --manifest-path rust/Cargo.toml -- --check
       - run: cargo +1.88.0 test --locked --manifest-path rust/Cargo.toml
@@ -139,6 +155,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
@@ -210,6 +228,8 @@ jobs:
       DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
