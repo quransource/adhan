@@ -1,6 +1,15 @@
 # QuranSource Adhan contributor guide
 
-Use this guide for changes anywhere in the repository.
+Use this guide for changes anywhere in the repository. User instructions take precedence. Run commands from the repository root unless a command says otherwise.
+
+## Start here
+
+1. Inspect `git status --short` and preserve unrelated work. Read the package guide and existing tests for the affected API before editing.
+2. Use the [agent workflow and change map](docs/agent-workflows.md) to identify the implementation, generated files, dependent packages, and appropriate verification. For a cross-platform contract, inspect all relevant implementations; a language wrapper may delegate to another implementation.
+3. Make the smallest coherent change, add a regression case when behavior changes, and update the package guide and shared reference when callers are affected.
+4. Run the applicable checks from [development.md](docs/development.md). Report checks run, failures, and any unavailable toolchains or unverified platforms. Do not claim a suite passed if it was not run.
+
+Generated and vendored files have specific sources of truth. Do not hand-edit generated tables, change fixture expectations merely to make tests pass, or remove third-party notices. See [generated files and fixtures](docs/agent-workflows.md#generated-files-and-fixtures).
 
 ## Where code belongs
 
