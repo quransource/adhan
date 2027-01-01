@@ -204,7 +204,7 @@ jobs:
       - name: Test the root Composer package in a separate project
         run: |
           mkdir -p "$RUNNER_TEMP/php-root-source" "$RUNNER_TEMP/php-root-consumer"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/php-root-source"
+          git archive HEAD | (cd "$RUNNER_TEMP/php-root-source" && tar -xf -)
           version=$(php -r 'echo json_decode(file_get_contents("javascript/package.json"), true, flags: JSON_THROW_ON_ERROR)["version"];')
           cat > "$RUNNER_TEMP/php-root-consumer/composer.json" <<EOF
           {
