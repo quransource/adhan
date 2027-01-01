@@ -19,6 +19,8 @@ This guide helps an agent decide where to make a change and which checks to run.
 | Documentation or examples | The relevant package README, [API reference](api.md), [input and output types](data-contracts.md), and [prayer examples](prayer-examples.md) | Check local links, signatures and examples against public declarations; execute examples where the relevant toolchain is available. Report what was not executed. |
 | Packaging or installation | Package manifest, declared exports, installation instructions and CI consumer | Build and exercise a fresh installed consumer using [development.md](development.md); do not rely only on imports from the checkout |
 
+The root `composer.json` is the Packagist entry point and `php/composer.json` supports the extracted PHP archive and path installs. Keep their package name, description, type, license, and requirements aligned; their autoload paths differ because their roots differ. The PHP CI job checks both manifests and tests each installed package.
+
 A change to a shared engine or the C ABI can affect several languages even if only one source file changes. Kotlin delegates calculations to Java; C++, Objective-C, Python, PHP and .NET wrap the C ABI; C, Rust and Swift use the shared C solar solver. TypeScript and Java maintain independent calculation implementations. See [architecture.md](architecture.md) for the full dependency map.
 
 ## Generated files and fixtures

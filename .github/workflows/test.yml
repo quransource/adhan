@@ -166,6 +166,8 @@ jobs:
       - name: Validate the Composer package and FFI declarations
         run: |
           composer --working-dir=php validate --strict
+          composer validate --strict
+          php -r '$root = json_decode(file_get_contents("composer.json"), true, flags: JSON_THROW_ON_ERROR); $php = json_decode(file_get_contents("php/composer.json"), true, flags: JSON_THROW_ON_ERROR); foreach (["name", "description", "type", "license", "require"] as $key) { if ($root[$key] !== $php[$key]) { throw new RuntimeException("Composer manifests differ: $key"); } }'
           php php/tools/generate-ffi.php --check
           for file in php/src/*.php php/tests/*.php php/tools/*.php; do
             php -l "$file"
@@ -198,6 +200,24 @@ jobs:
           EOF
           composer --working-dir=artifacts/php-consumer install --no-interaction
           php -d ffi.enable=true -d error_reporting=-1 php/tests/run.php artifacts/php-consumer/vendor/autoload.php
+
+      - name: Test the root Composer package in a separate project
+        run: |
+          mkdir -p "$RUNNER_TEMP/php-root-source" "$RUNNER_TEMP/php-root-consumer"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/php-root-source"
+          version=$(php -r 'echo json_decode(file_get_contents("javascript/package.json"), true, flags: JSON_THROW_ON_ERROR)["version"];')
+          cat > "$RUNNER_TEMP/php-root-consumer/composer.json" <<EOF
+          {
+            "repositories": [{
+              "type": "path",
+              "url": "../php-root-source",
+              "options": {"symlink": false, "versions": {"quransource/adhan": "$version"}}
+            }, {"packagist.org": false}],
+            "require": {"quransource/adhan": "$version"}
+          }
+          EOF
+          composer --working-dir="$RUNNER_TEMP/php-root-consumer" install --no-interaction
+          php -d ffi.enable=true -d error_reporting=-1 php/tests/run.php "$RUNNER_TEMP/php-root-consumer/vendor/autoload.php"
 
       - name: Archive the PHP package
         if: inputs.release_version != '' && matrix.os == 'ubuntu-latest' && matrix.php-version == '8.5'

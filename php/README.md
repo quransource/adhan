@@ -4,7 +4,7 @@
 
 ## Install
 
-From the repository root, build and stage the native library with CMake 3.22 or later and a C11 compiler.
+The PHP package requires a separately installed native library. From the repository root, build and stage it with CMake 3.22 or later and a C11 compiler.
 
 ```sh
 cmake -S c -B c/build-php -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF -DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF
@@ -12,7 +12,9 @@ cmake --build c/build-php --config Release
 cmake --install c/build-php --config Release --prefix artifacts/php-native
 ```
 
-Add the path repository and dependency to your app's `composer.json`. Replace `/path/to/adhan` with the absolute path to the checkout and use forward slashes in the JSON path.
+Once the package is listed on Packagist, install it in your app with `composer require quransource/adhan`. Composer installs the PHP bindings; it does not install the native library or enable PHP FFI. Set `QURANSOURCE_ADHAN_LIBRARY` as described below.
+
+To use a checkout directly, add the path repository and dependency to your app's `composer.json` instead. Replace `/path/to/adhan` with the absolute path to the checkout and use forward slashes in the JSON path.
 
 ```json
 {

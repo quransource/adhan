@@ -101,10 +101,11 @@ Use 64-bit PHP 8.2+, FFI, Composer 2, CMake 3.22+, and a C11 compiler. Build the
 ```sh
 composer --working-dir=php install
 composer --working-dir=php test
+composer validate --strict
 php php/tools/generate-ffi.php --check
 ```
 
-CI installs the Composer package into a separate project and runs the same suite through that project’s autoloader.
+CI installs both the `php/` archive package and the repository-root Composer package into separate projects, and runs the same suite through each project’s autoloader.
 
 ## .NET
 
