@@ -1,6 +1,6 @@
 {
   "name": "@quransource/adhan",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Calculate Islamic prayer times for a local date and time zone.",
   "keywords": [
     "adhan",
