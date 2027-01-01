@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(QuranSourceAdhan VERSION 0.1.8 LANGUAGES C)
+project(QuranSourceAdhan VERSION 0.1.9 LANGUAGES C)
 
 include(CTest)
 include(GNUInstallDirs)
