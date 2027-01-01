@@ -1,6 +1,6 @@
 [package]
 name = "quransource-adhan"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2021"
 rust-version = "1.88"
 description = "Calculate Islamic prayer times for a local date and time zone"
