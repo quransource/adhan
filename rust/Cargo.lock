@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "quransource-adhan"
-version = "0.1.0"
+version = "0.1.4"
 dependencies = [
  "cc",
  "chrono",
