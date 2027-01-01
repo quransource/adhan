@@ -1,0 +1,17 @@
+{
+    "name": "quransource/adhan",
+    "description": "Islamic prayer times, Qibla direction, and Sun and Moon calculations",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "php-64bit": "*",
+        "ext-ffi": "*"
+    },
+    "autoload": {
+        "classmap": ["src/"]
+    },
+    "scripts": {
+        "test": "@php -d ffi.enable=true tests/run.php"
+    }
+}

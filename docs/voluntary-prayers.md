@@ -47,6 +47,7 @@ console.log(windows.preferredTahajjud?.start);
 | Kotlin/JVM | `solarMarkers(...)` | `prayerObservances(...)` with a method or editable parameters |
 | Rust | `solar_markers(...)` | `prayer_observances(...)` or `prayer_observances_with_parameters(...)` |
 | Python | `calculator.solar_markers(day)` | `calculator.prayer_observances(day)` |
+| PHP | `$calculator->solarMarkers($date)` | `$calculator->prayerObservances($date, $after, $before)` |
 | C# / .NET | `calculator.SolarMarkers(date)` | `calculator.PrayerObservances(date)` |
 | C | `qsa_solar_markers(...)` | `qsa_prayer_observances(...)` |
 | C++ | `calculator.solar_markers(date)` | `calculator.prayer_observances(date)` |

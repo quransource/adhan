@@ -30,6 +30,8 @@
 /python/dist/
 /python/src/*.egg-info/
 /python/**/__pycache__/
+/php/vendor/
+/php/composer.lock
 /dotnet/**/bin/
 /dotnet/**/obj/
 /artifacts/

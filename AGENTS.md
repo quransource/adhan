@@ -16,11 +16,12 @@ Use this guide for changes anywhere in the repository.
 | C++ | `cpp/include/` | `cpp/tests/` |
 | Objective-C | `objective-c/src/`, `objective-c/include/` | `objective-c/tests/` |
 | Python | `python/src/` | `python/tests/` |
+| PHP | `php/src/` | `php/tests/` |
 | .NET | `dotnet/src/` | `dotnet/tests/` |
 
 Use [the architecture guide](docs/architecture.md) to locate build entry points and [the API reference](docs/api.md) for cross-platform contracts. Keep the Swift manifest at the repository root and the library and tests under `swift/`. Keep the shared Gradle wrapper and build files under `jvm/`. Keep Kotlin's calculation behavior in the Java implementation and Kotlin-specific conveniences in its façade. Keep astronomy imports behind the npm `./astronomy` entry point.
 
-Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python and .NET bindings. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
+Keep the public C ABI and C11 implementation in `c/`. Keep the shared C solar solver in `rust/engine/` so Cargo can bundle it in the crate. Keep the equations, preset settings, and rounding aligned across the C, Rust, Swift, TypeScript, and JVM implementations. Coordinate ABI changes across the C header, C++ and Objective-C wrappers, and Python, PHP, and .NET bindings. Regenerate the PHP FFI declarations with `php php/tools/generate-ffi.php` when changing the public C header. Keep time units, pointer ownership, status codes, and ABI version documented in the C header.
 
 Keep the astronomy adapters aligned with the five operations in the [API reference](docs/api.md#astronomy). Keep vendored ephemeris sources and their MIT notices together. Verify changes against the shared reference case before updating an expected value.
 
@@ -45,6 +46,7 @@ Run the affected suites from the repository root. Run the shared fixture suites 
 | Rust | `cargo test --locked --manifest-path rust/Cargo.toml` |
 | C, C++, and Objective-C | `cmake -S c -B c/build` then `cmake --build c/build` and `ctest --test-dir c/build --output-on-failure` |
 | Python | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
+| PHP | [Build and configure the C library](php/README.md#install), then `composer --working-dir=php install`, `composer --working-dir=php test`, and `php php/tools/generate-ffi.php --check` |
 | .NET | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
 
 Use Node.js 22+, Swift 6+, JDK 17, and Rust 1.88+. The JavaScript command builds declarations, checks consumer types, and runs runtime tests. Verify export or packaging changes from a fresh consumer by packing the npm package from `javascript/` and installing the archive there.
@@ -53,3 +55,4 @@ Add shared input and expectation rows under [test-fixtures](test-fixtures) for c
 
 The [test workflow](.github/workflows/test.yml) runs the package suites on pushes to `main`, pull requests, and manual runs.
 The native matrix tests Linux, macOS, and Windows, with Objective-C enabled on macOS. The native jobs upload the wheel, NuGet package, and CMake installation as build artifacts.
+The PHP job installs the Composer package into a separate project and tests it on Linux, macOS, and Windows.

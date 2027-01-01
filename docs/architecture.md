@@ -20,6 +20,7 @@ flowchart TD
     Cpp["cpp/ · C++20"] --> Native
     ObjC["objective-c/ · Apple Foundation"] --> Native
     Python["python/ · wheel"] --> Native
+    PHP["php/ · Composer and FFI"] --> Native
     DotNet["dotnet/ · C# and NuGet"] --> Native
     Swift -->|"Root Package.swift locates targets"| SwiftPM["Swift Package Manager"]
 ```
@@ -54,7 +55,9 @@ The C solar solver is built into the C, Swift, and Rust packages. The source liv
 
 ## Native package boundary
 
-The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows. It also compiles the shared C astronomy adapter, which Swift and Rust use directly. The JVM and JavaScript packages use the corresponding implementations of the same ephemeris.
+The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones as UTF-8 strings and returns signed Unix milliseconds. It uses caller-owned output storage and explicit status codes. Python exposes aware UTC datetimes, PHP exposes UTC `DateTimeImmutable`, .NET exposes UTC `DateTimeOffset`, Objective-C exposes `NSDate`, and C++ exposes `std::chrono` values. The bindings share the C implementation for date resolution, ordering, and prayer calculations. The C library bundles IANA time-zone transitions so the same database is available on Linux, macOS, and Windows. It also compiles the shared C astronomy adapter, which Swift and Rust use directly. The JVM and JavaScript packages use the corresponding implementations of the same ephemeris.
+
+The PHP package loads an installed C library through FFI and uses generated declarations from the public C header. Composer installs the PHP source and declarations. Deploy the native library for the PHP process’s operating system and architecture. [PHP installation](../php/README.md#install)
 
 ## Verification
 
@@ -65,3 +68,5 @@ The [C ABI](../c/include/quransource_adhan.h) passes civil dates and IANA zones 
 [Shared fixture provenance](../test-fixtures/README.md) · [Local test commands](../AGENTS.md#verification) · [GitHub Actions workflow](../.github/workflows/test.yml)
 
 The native CI jobs run on Linux, macOS, and Windows. The Linux job also checks the C library with address and undefined-behavior sanitizers. The macOS job also builds and tests Objective-C. Successful jobs archive the Python wheel, NuGet package, and CMake installation under `bindings-<runner>` in the workflow run.
+
+PHP CI runs the shared fixture and API tests from a separate Composer installation on Linux, macOS, and Windows. It also checks that the FFI declarations match the C header.

@@ -57,6 +57,63 @@ jobs:
       - run: cargo +1.88.0 clippy --locked --all-targets --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo +1.88.0 package --locked --manifest-path rust/Cargo.toml
 
+  php:
+    name: PHP ${{ matrix.php-version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, php-version: "8.2" }
+          - { os: ubuntu-latest, php-version: "8.5" }
+          - { os: macos-15, php-version: "8.5" }
+          - { os: windows-latest, php-version: "8.5" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: ffi
+          tools: composer:v2
+          coverage: none
+      - name: Validate the Composer package and FFI declarations
+        run: |
+          composer --working-dir=php validate --strict
+          php php/tools/generate-ffi.php --check
+          for file in php/src/*.php php/tests/*.php php/tools/*.php; do
+            php -l "$file"
+          done
+      - name: Build and install the C library
+        run: |
+          cmake -S c -B c/build-php -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
+            -DBUILD_TESTING=OFF -DQSA_BUILD_CPP=OFF -DQSA_BUILD_OBJC=OFF
+          cmake --build c/build-php --config Release
+          cmake --install c/build-php --config Release --prefix "$PWD/artifacts/php-native"
+          case "$RUNNER_OS" in
+            Linux) library="$PWD/artifacts/php-native/lib/libquransource_adhan_native.so" ;;
+            macOS) library="$PWD/artifacts/php-native/lib/libquransource_adhan_native.dylib" ;;
+            Windows) library="$(cygpath -m "$PWD/artifacts/php-native/bin/quransource_adhan_native.dll")" ;;
+          esac
+          printf 'QURANSOURCE_ADHAN_LIBRARY=%s\n' "$library" >> "$GITHUB_ENV"
+      - name: Install through Composer and run the PHP suite
+        run: |
+          mkdir -p artifacts/php-consumer
+          cat > artifacts/php-consumer/composer.json <<'EOF'
+          {
+            "repositories": [{
+              "type": "path",
+              "url": "../../php",
+              "options": {"symlink": false, "versions": {"quransource/adhan": "0.1.0"}}
+            }, {"packagist.org": false}],
+            "require": {"quransource/adhan": "^0.1"}
+          }
+          EOF
+          composer --working-dir=artifacts/php-consumer install --no-interaction
+          php -d ffi.enable=true -d error_reporting=-1 php/tests/run.php artifacts/php-consumer/vendor/autoload.php
+
   native:
     name: Native bindings (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

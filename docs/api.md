@@ -23,6 +23,7 @@ For example, `2026-12-31T20:00:00Z` belongs to `2027-01-01` in `Asia/Karachi`. U
 | [Kotlin/JVM](../jvm/kotlin/README.md) | `prayerTimes(latitude, longitude, date, timeZone, method, madhab)` | `prayerTimesAt(instant, latitude, longitude, timeZone, method, madhab)` | `LocalDate` |
 | [Rust](../rust/README.md) | `prayer_times(latitude, longitude, date, zone, method, madhab)` | `prayer_times_at(instant, latitude, longitude, zone, method, madhab)` | `chrono::NaiveDate` |
 | [Python](../python/README.md) | `calculator.prayer_times(date)` | `calculator.prayer_times_at(instant)` | `datetime.date` |
+| [PHP](../php/README.md) | `$calculator->prayerTimes($date)` | `$calculator->prayerTimesAt($at)` | ISO date string |
 | [.NET](../dotnet/README.md) | `calculator.PrayerTimes(date)` | `calculator.PrayerTimesAt(instant)` | `DateOnly` |
 | [C](../c/README.md) | `qsa_prayer_times(location, date, &out)` | `qsa_prayer_times_at(location, millis, &out)` | `qsa_date` |
 | [C++](../cpp/README.md) | `calculator.prayer_times(date)` | `calculator.prayer_times_at(instant)` | `std::chrono::year_month_day` |
@@ -42,6 +43,7 @@ Named presets supply twilight angles, adjustments, and fixed intervals where app
 | Kotlin/JVM | Pass `madhab = PrayerMadhab.SHAFI` or set it on the calculation parameters. |
 | Rust | Pass `Madhab::Shafi` explicitly or set it on the calculation parameters. `Madhab::default()` returns Hanafi. |
 | Python | Pass `madhab=Madhab.SHAFI` to `Calculator`. |
+| PHP | Pass `madhab: Madhab::Shafi` to `Calculator`. |
 | C# / .NET | Pass `madhab: Madhab.Shafi` to `Calculator`. |
 | C++ | Pass `madhab::shafi` to `calculator`. |
 | C | Set the required `qsa_location.madhab` field to `QSA_SHAFI`. |
@@ -57,6 +59,7 @@ Editable settings expose twilight angles, minute offsets, a fixed Isha interval,
 | Kotlin/JVM | `PrayerCalculationMethod.KARACHI.parameters(PrayerMadhab.SHAFI)` | Use the `parameters` overload |
 | Rust | `Method::Karachi.parameters(Madhab::Shafi)` or `CalculationParameters::new(18.0, 17.0)` | `prayer_times_with_parameters` and the corresponding instant, calendar, and observances helpers |
 | Python | `CalculationParameters.for_method(Method.KARACHI)` or `CalculationParameters(18, 17)` | `Calculator(..., parameters=settings)` |
+| PHP | `CalculationParameters::forMethod(Method::Karachi)` or `new CalculationParameters(18, 17)` | Pass `parameters: $settings` to `Calculator` |
 | .NET | `CalculationParameters.ForMethod(Method.Karachi)` or `new CalculationParameters(18, 17)` | Pass the settings to the `Calculator` constructor |
 | C | `qsa_parameters_for_method`, with `QSA_CUSTOM` for a blank preset | Use the `qsa_*_with_parameters` functions |
 | C++ | `parameters_for_method(method::karachi)` or `custom_parameters(18, 17)` | Pass the settings to the `calculator` constructor |
@@ -72,7 +75,9 @@ Preset and caller adjustments are separate and add together in minutes. If set, 
 - **Sunnah night times** divide the interval from Maghrib to the following local day’s Fajr. The last third begins two thirds of the way through that interval. The JavaScript helper calculates both timetables from its settings. Other platforms accept consecutive timetables.
 - **Qibla direction** returns the initial bearing in degrees clockwise from true north. A compass app handles magnetic declination separately.
 
-Current and next prayer lookups exclude sunrise. They return `null` in JavaScript, `nil` in Swift, an empty `Optional` in Java and Kotlin, and `None` in Rust when the timetable contains no matching prayer.
+Current and next prayer lookups exclude sunrise. They return `null` in JavaScript and PHP, `nil` in Swift, an empty `Optional` in Java and Kotlin, and `None` in Rust when the timetable contains no matching prayer.
+
+In PHP, use `PrayerTimes::timeForPrayer`, `currentPrayer`, `nextPrayer`, and `sunnahTimes` on the timetable. Use `Calculator::qiblaDirection` for the location. Returned instants are UTC `DateTimeImmutable` values with millisecond precision.
 
 ## Prayer calendars
 
@@ -86,6 +91,7 @@ Every package supports a calendar over an inclusive range of local dates. Each e
 | Kotlin/JVM | `prayerCalendar(latitude, longitude, startDate, endDate, timeZone, method, madhab)` | List of `DatedPrayerTimes` |
 | Rust | `prayer_calendar(latitude, longitude, startDate, endDate, zone, method, madhab)` | Result containing a vector of `DatedPrayerTimes` |
 | Python | `calculator.prayer_calendar(first, last)` | List of `DatedPrayerTimes` |
+| PHP | `$calculator->prayerCalendar($first, $last)` | List of `DatedPrayerTimes` |
 | .NET | `calculator.PrayerCalendar(first, last)` | Read-only list of `DatedPrayerTimes` |
 | C | `qsa_prayer_calendar(location, first, last, out, capacity, &required)` | Caller-owned array of `qsa_dated_timetable` |
 | C++ | `calculator.prayer_calendar(first, last)` | Vector of `dated_timetable` |
@@ -104,6 +110,7 @@ The [voluntary prayer guide](voluntary-prayers.md) covers Ishraq, Duha, evening 
 | Java and Kotlin | `IllegalArgumentException` for invalid input and `IllegalStateException` for an unavailable timetable |
 | Rust | `Err(PrayerTimeError)` with variants for coordinates, date, time zone, and an unavailable timetable |
 | Python | `CalculationError` with a `Status` |
+| PHP | `CalculationError` with a `Status` |
 | .NET | `CalculationException` with a `Status` |
 | C | `qsa_status`, with a readable message from `qsa_status_message` |
 | C++ | `calculation_error` with a `qsa_status` |
@@ -129,6 +136,7 @@ All packages expose these five operations. The observer uses latitude and longit
 | Kotlin/JVM | `com.quransource.adhan.kotlin` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
 | Rust | `quransource_adhan::astronomy` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |
 | Python | `quransource_adhan.astronomy` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |
+| PHP | `QuranSource\Adhan\Astronomy` | `sunTimes`, `moonTimes`, `skyPosition`, `moonPhase`, `nextMoonQuarter` |
 | .NET | `QuranSource.Adhan.Sky` | `SunTimes`, `MoonTimes`, `SkyPosition`, `MoonPhase`, `NextMoonQuarter` |
 | C | `quransource_adhan.h` | `qsa_sun_times`, `qsa_moon_times`, `qsa_sky_position`, `qsa_moon_phase`, `qsa_next_moon_quarter` |
 | C++ | `quransource_astronomy.hpp` | `sun_times`, `moon_times`, `sky_position`, `moon_phase`, `next_moon_quarter` |

@@ -16,6 +16,7 @@ Choose your language below. The installation commands build from a local checkou
 | Kotlin/JVM | `com.quransource:adhan-kotlin` | [Local Maven repository](#java-and-kotlinjvm) |
 | Rust | `quransource-adhan` | [Cargo path dependency](#rust) |
 | Python | `quransource-adhan` | [pip](#python) |
+| PHP | `quransource/adhan` | [Composer path repository](#php) |
 | C# / .NET | `QuranSource.Adhan` | [Local NuGet feed](#c-and-net) |
 | C | `QuranSourceAdhan::c` | [CMake](#c-c-and-objective-c) |
 | C++ | `QuranSourceAdhan::cpp` | [CMake](#c-c-and-objective-c) |
@@ -120,6 +121,10 @@ python -m pip install "/path/to/adhan/python"
 
 Pip builds and installs a wheel for your platform. Use `from quransource_adhan import Calculator` in your app. [Python guide](python/README.md)
 
+### PHP
+
+Use 64-bit PHP 8.2 or later with FFI and Composer 2. Build the shared C library, then add `/path/to/adhan/php` as a Composer path repository in your app and require `quransource/adhan`. [PHP installation and examples](php/README.md)
+
 ### C# and .NET
 
 Use the .NET 8 SDK or later, CMake 3.22 or later, and a C11 compiler. Build the NuGet package from the checkout root.
@@ -221,7 +226,7 @@ These are calculated prayer times. A mosque’s congregation schedule depends on
 | [rust](rust) | Cargo library and integration tests |
 | [c](c) | C11 prayer library, bundled time-zone data, tests, and CMake build |
 | [cpp](cpp) · [objective-c](objective-c) | C++ and macOS Foundation wrappers |
-| [python](python) · [dotnet](dotnet) | Python wheel and .NET/NuGet package |
+| [python](python) · [php](php) · [dotnet](dotnet) | Python wheel, PHP/Composer package, and .NET/NuGet package |
 | [test-fixtures](test-fixtures) | Shared regression timetables |
 | [docs](docs) | API reference, voluntary prayer guide, and architecture diagrams |
 | [AGENTS.md](AGENTS.md) | Contributor guide and verification commands |
@@ -238,6 +243,7 @@ Run these commands from the repository root.
 | Rust | Rust 1.88 or later and a C compiler | `cargo test --locked --manifest-path rust/Cargo.toml` |
 | C, C++, and Objective-C | CMake 3.22+ and target platform compilers | `cmake -S c -B c/build`, `cmake --build c/build`, `ctest --test-dir c/build` |
 | Python | Python 3.10+, CMake 3.22+, and a C11 compiler | [Build and install the wheel](python/README.md), then `python -m unittest discover -s python/tests` |
+| PHP | 64-bit PHP 8.2+, FFI, Composer 2, CMake 3.22+, and a C11 compiler | [Build the C library and run the PHP suite](php/README.md#test) |
 | C# / .NET | .NET 8 SDK, CMake 3.22+, and a C11 compiler | `dotnet run --project dotnet/tests/QuranSource.Adhan.Tests` |
 
 The [shared timetable fixtures](test-fixtures/prayer-times.csv) cover Karachi, Muslim World League, and North America, plus both Asr conventions, leap day, daylight-saving transitions, high latitudes, and both sides of the International Date Line. Separate [instant-to-date fixtures](test-fixtures/instant-dates.csv) check local date resolution. Each package also tests its supported presets. For a calculation issue, include the coordinates, date, time zone, method, and Asr convention.
