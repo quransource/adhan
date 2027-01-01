@@ -21,6 +21,8 @@ This guide helps an agent decide where to make a change and which checks to run.
 
 The root `composer.json` is the Packagist entry point and `php/composer.json` supports the extracted PHP archive and path installs. Keep their package name, description, type, license, and requirements aligned; their autoload paths differ because their roots differ. The PHP CI job checks both manifests and tests each installed package.
 
+Packagist displays the root README. Its first section is generated from `php/README.md`; after editing the PHP guide, run `python3 tools/sync_php_readme.py` and verify with `python3 tools/sync_php_readme.py --check`.
+
 A change to a shared engine or the C ABI can affect several languages even if only one source file changes. Kotlin delegates calculations to Java; C++, Objective-C, Python, PHP and .NET wrap the C ABI; C, Rust and Swift use the shared C solar solver. TypeScript and Java maintain independent calculation implementations. See [architecture.md](architecture.md) for the full dependency map.
 
 ## Generated files and fixtures

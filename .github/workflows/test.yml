@@ -30,6 +30,7 @@ jobs:
           python-version: "3.12"
       - run: python3 tools/testing/check_fixtures.py
       - run: python3 tools/generate_presets.py --check
+      - run: python3 tools/sync_php_readme.py --check
       - run: python3 -m unittest discover -s tools/release -p 'test_*.py'
 
   javascript:
