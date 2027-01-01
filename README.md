@@ -6,7 +6,7 @@ The C library, Swift, Rust, and the native bindings share a C solar solver. Kotl
 
 ## Choose your package
 
-Choose your language below. JavaScript is available on npm, and Swift can be installed from the public GitHub repository. The other installation commands use a local checkout and its artifacts.
+Choose your language below. JavaScript is available on npm, Python on PyPI, and Swift from the public GitHub repository. The other installation commands use a local checkout and its artifacts.
 
 | Platform | Package | Install |
 | --- | --- | --- |
@@ -100,13 +100,13 @@ Use `quransource_adhan` in Rust imports. [Rust guide](rust/README.md)
 
 ### Python
 
-Use Python 3.10 or later, CMake 3.22 or later, and a C11 compiler. In your app’s active Python environment, run:
+Use Python 3.10 or later. In your app’s active Python environment, run:
 
 ```sh
-python -m pip install "/path/to/adhan/python"
+python -m pip install quransource-adhan
 ```
 
-Pip builds and installs a wheel for your platform. Use `from quransource_adhan import Calculator` in your app. [Python guide](python/README.md)
+Prebuilt wheels are available for Linux, macOS, and Windows on the architectures listed in the [Python guide](python/README.md). Use `from quransource_adhan import Calculator` in your app.
 
 ### PHP
 
