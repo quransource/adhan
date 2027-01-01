@@ -57,6 +57,10 @@ $times = $adhan->prayerTimes('2027-01-01');
 
 echo $times->fajr->setTimezone(new DateTimeZone($zone))->format('H:i'); // 05:55
 
+foreach (['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as $name) {
+    echo $name . ': ' . $times->$name->setTimezone(new DateTimeZone($zone))->format('H:i') . PHP_EOL;
+}
+
 $today = $adhan->prayerTimesAt(new DateTimeImmutable());
 $calendar = $adhan->prayerCalendar('2027-01-01', '2027-01-07');
 $next = $today->times->nextPrayer(new DateTimeImmutable());
@@ -76,6 +80,44 @@ Dates are `YYYY-MM-DD` strings in the calculator's IANA time zone. Instant input
 | Voluntary prayer windows | `$adhan->prayerObservances($date, minutesAfterSunrise: 20, minutesBeforeSolarNoon: 10)` |
 
 Current and next return a `PrayerEvent` with `prayer` and `time`, or `null`. At an exact prayer instant, current returns that prayer and next advances. The observances result contains `solar`, `ishraq`, `duha`, `awwabinAfterMaghrib`, `tahajjud`, `preferredTahajjud`, `middleOfTheNight`, `lastThirdOfTheNight`, and `followingFajr`. An absent window or Ishraq time is `null`. Calculation failures throw `CalculationError` with a `Status` enum in `$error->status`. Library-loading and ABI errors throw `RuntimeException`. [Shared API reference](docs/api.md) · [Voluntary prayer guide](docs/voluntary-prayers.md)
+
+## Choose a calculation method
+
+Pass one of these `Method` values when creating a `Calculator`:
+
+| PHP value | Calculation method |
+| --- | --- |
+| `Method::MuslimWorldLeague` | Muslim World League |
+| `Method::Egyptian` | Egyptian General Authority of Survey |
+| `Method::Karachi` | University of Islamic Sciences, Karachi |
+| `Method::UmmAlQura` | Umm al-Qura University, Makkah |
+| `Method::Dubai` | Dubai |
+| `Method::MoonsightingCommittee` | Moonsighting Committee Worldwide |
+| `Method::NorthAmerica` | Islamic Society of North America |
+| `Method::Kuwait` | Kuwait |
+| `Method::Qatar` | Qatar |
+| `Method::Singapore` | Singapore |
+| `Method::Tehran` | Institute of Geophysics, University of Tehran |
+| `Method::Turkey` | Turkey |
+
+For example, select the Karachi method and Shafi Asr calculation:
+
+```php
+use QuranSource\Adhan\Calculator;
+use QuranSource\Adhan\Madhab;
+use QuranSource\Adhan\Method;
+
+$adhan = new Calculator(
+    latitude: 24.8607,
+    longitude: 67.0011,
+    timeZone: 'Asia/Karachi',
+    method: Method::Karachi,
+    madhab: Madhab::Shafi,
+);
+$times = $adhan->prayerTimes('2027-01-01');
+```
+
+`Method::MuslimWorldLeague` and `Madhab::Hanafi` are the defaults. The location's time zone determines the local date; timetable values are UTC instants. See the [calculation settings reference](docs/api.md#calculation-settings) for preset settings and adjustments.
 
 ## Edit settings
 
