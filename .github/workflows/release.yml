@@ -17,6 +17,9 @@ jobs:
   version:
     name: Verify release tag and package versions
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
@@ -55,6 +58,9 @@ jobs:
     name: Create GitHub release draft
     needs: [version, tested_packages]
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     permissions:
       contents: write
     steps:

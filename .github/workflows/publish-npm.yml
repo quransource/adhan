@@ -25,6 +25,9 @@ jobs:
   prepare:
     if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     permissions:
       contents: write
       actions: write
@@ -94,6 +97,9 @@ jobs:
   validate:
     if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     outputs:
       version: ${{ steps.check.outputs.version }}
       sha: ${{ steps.check.outputs.sha }}
@@ -126,6 +132,9 @@ jobs:
   publish:
     needs: [validate, tested_packages]
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     permissions:
       contents: write
       id-token: write

@@ -19,6 +19,9 @@ jobs:
   fixtures:
     name: Shared fixtures and preset definitions
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     steps:
       - uses: actions/checkout@v6
         with:
@@ -34,6 +37,9 @@ jobs:
   javascript:
     name: JavaScript and TypeScript types
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     defaults:
       run:
         working-directory: javascript
@@ -79,6 +85,9 @@ jobs:
   swift:
     name: Swift
     runs-on: macos-15
+    concurrency:
+      group: platform-macos
+      queue: max
     steps:
       - uses: actions/checkout@v6
         with:
@@ -90,6 +99,9 @@ jobs:
   jvm:
     name: Java and Kotlin/JVM
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     steps:
       - uses: actions/checkout@v6
         with:
@@ -122,6 +134,9 @@ jobs:
   rust:
     name: Rust
     runs-on: ubuntu-latest
+    concurrency:
+      group: platform-linux
+      queue: max
     steps:
       - uses: actions/checkout@v6
         with:
@@ -144,6 +159,9 @@ jobs:
   php:
     name: PHP ${{ matrix.php-version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'platform-macos' || startsWith(matrix.os, 'windows') && 'platform-windows' || 'platform-linux' }}
+      queue: max
     strategy:
       fail-fast: false
       matrix:
@@ -240,6 +258,9 @@ jobs:
   native:
     name: Native bindings (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'platform-macos' || startsWith(matrix.os, 'windows') && 'platform-windows' || 'platform-linux' }}
+      queue: max
     strategy:
       fail-fast: false
       matrix:
