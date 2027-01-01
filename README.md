@@ -6,7 +6,7 @@ The C library, Swift, Rust, and the native bindings share a C solar solver. Kotl
 
 ## Choose your package
 
-Choose your language below. JavaScript is available on npm, Python on PyPI, and Swift from the public GitHub repository. The other installation commands use a local checkout and its artifacts.
+Choose your language below. JavaScript is available on npm, Python on PyPI, PHP on Packagist, and Swift from the public GitHub repository. The other installation commands use a local checkout and its artifacts.
 
 | Platform | Package | Install |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Choose your language below. JavaScript is available on npm, Python on PyPI, and 
 | Kotlin/JVM | `com.quransource:adhan-kotlin` | [Local Maven repository](#java-and-kotlinjvm) |
 | Rust | `quransource-adhan` | [Cargo path dependency](#rust) |
 | Python | `quransource-adhan` | [pip](#python) |
-| PHP | `quransource/adhan` | [Composer path repository](#php) |
+| PHP | `quransource/adhan` | [Composer](#php) |
 | C# / .NET | `QuranSource.Adhan` | [Local NuGet feed](#c-and-net) |
 | C | `QuranSourceAdhan::c` | [CMake](#c-c-and-objective-c) |
 | C++ | `QuranSourceAdhan::cpp` | [CMake](#c-c-and-objective-c) |
@@ -110,7 +110,13 @@ Prebuilt wheels are available for Linux, macOS, and Windows on the architectures
 
 ### PHP
 
-Use 64-bit PHP 8.2 or later with FFI and Composer 2. [Build and install the C library](php/README.md#install), add `/path/to/adhan/php` as a Composer path repository in your app, then install its dependencies. Set `QURANSOURCE_ADHAN_LIBRARY` to the installed library’s absolute path.
+Use 64-bit PHP 8.2 or later with FFI and Composer 2. Install the PHP package in your app:
+
+```sh
+composer require quransource/adhan
+```
+
+The PHP package also requires a separately installed native library. [Build and install the C library](php/README.md#install), then set `QURANSOURCE_ADHAN_LIBRARY` to the installed library’s absolute path.
 
 Load your app’s `vendor/autoload.php` and use `QuranSource\Adhan\Calculator`. For a CLI script, run `php -d ffi.enable=true example.php`. [PHP guide](php/README.md)
 
