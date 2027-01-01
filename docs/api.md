@@ -2,6 +2,10 @@
 
 QuranSource Adhan calculates five prayer times and sunrise as absolute instants. A timetable contains Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha in chronological order. Display those instants in the prayer location’s time zone.
 
+For input formats, result fields, language-specific types, and links to exact signatures, see [Inputs and results](data-contracts.md).
+
+See [prayer examples for every language](prayer-examples.md) for daily times, Ishraq, Duha, and night windows.
+
 ## Calculate a timetable
 
 Choose the input that matches what your application already has.
