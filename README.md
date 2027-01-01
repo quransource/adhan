@@ -24,6 +24,8 @@ Choose your language below. JavaScript is available on npm; the other installati
 
 The npm package runs as JavaScript ES modules and includes type definitions for TypeScript projects.
 
+The timetable includes Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha. It also provides Ishraq, Duha, evening Awwabin, and Tahajjud windows, night markers, current and next prayer lookup, prayer calendars, Qibla direction, and Sun and Moon events. See the [JavaScript guide](javascript/README.md#what-you-can-calculate) for timing conventions and examples.
+
 ## Get the source
 
 Clone the repository once. Each package lives in its own directory in this checkout.

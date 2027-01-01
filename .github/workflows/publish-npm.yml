@@ -15,21 +15,21 @@ concurrency:
 
 jobs:
   publish:
-    if: vars.NPM_PUBLISH_ENABLED == 'true'
+    if: vars.NPM_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: javascript
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Assign the next npm patch version
         run: |
           npm view @quransource/adhan versions --json > "$RUNNER_TEMP/npm-versions.json"
@@ -55,7 +55,7 @@ jobs:
           archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
           consumer="$RUNNER_TEMP/adhan-npm-consumer"
           mkdir -p "$consumer"
-          npm --prefix "$consumer" install --no-audit --no-fund "$RUNNER_TEMP/$archive"
+          npm --prefix "$consumer" install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$archive"
           cd "$consumer"
           node --input-type=module <<'EOF'
           import assert from 'node:assert/strict';
